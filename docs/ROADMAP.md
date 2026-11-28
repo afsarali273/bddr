@@ -136,7 +136,7 @@ in TS/Java; the annotated document is the report. Design note: [design/code-link
 - [x] Reusable Playwright integration package: `plugins/playwright` (browser per worker, page per scenario, failure screenshots and traces)
 - [x] Selenium plugin (`plugins/selenium`) and axios plugin (`plugins/axios`)
 - [x] Documentation site (`website/`), published to GitHub Pages by a workflow
-- [ ] Publish to npm under `@bddr`; `bddr migrate` codemod from bddx; remove the "Not on npm yet" notes
+- [x] Publish to npm under `@bddr`; remove the "Not on npm yet" notes
 - [ ] HTTP step library (Karate-style JSON matching)
 - [ ] Allure reporter
 - [x] Step catalogue export: `bddr steps [--json]` (schema v1, ADR-028)

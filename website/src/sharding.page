@@ -69,4 +69,4 @@ jobs:
       - run: npx bddr report reports/events-*.ndjson -f html:reports/report.html
       - uses: actions/upload-artifact@v4
         with: { name: report, path: reports/report.html }</cb>
-<aside class="callout note"><p class="callout-title">Note</p><p>bddr is not on npm yet, so <code>npm ci</code> needs your project to reach the built packages, for example through a private registry or a checked-in tarball. This workflow has not been run against a real repository yet.</p></aside>
+<aside class="callout note"><p class="callout-title">Note</p><p>This workflow has not been run against a real repository yet.</p></aside>

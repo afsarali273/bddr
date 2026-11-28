@@ -18,8 +18,8 @@ The single source of truth for "where are we" and the session history. Update it
 
 ## Next up
 
-The ordered list is in [STATUS.md](STATUS.md) section 4.1: release readiness for v0.1 (npm publish, `bddr migrate`, retake
-screenshots, run the live showcases, CI), then the VS Code extension, Phase 6 leftovers, and the Java and Python ports.
+The ordered list is in [STATUS.md](STATUS.md) section 4.1: release readiness for v0.1 (retake screenshots, run the live
+showcases, CI), then the VS Code extension, Phase 6 leftovers, and the Java and Python ports.
 
 Parked by the owner for a later phase: **code-linked Markdown specs** (see `docs/design/code-linked-markdown.md`) and callable
 scenarios. Do not start them without the owner.
@@ -423,3 +423,19 @@ Worked directly in the user's folder via device shell.
 - New tests (151, total 462): `core/test/plan-corners.test.ts` (86), `runtime/test/dependency-matrix.test.ts` (50), `runtime/test/pool.test.ts` (+4), `cli/test/dependencies-e2e.test.ts` (11, real CLI, inline vs real worker processes, fixture projects `deps-project` and `dup-id-project`). Map of what is covered and the behaviours pinned: [DEPENDENCY-TESTS.md](DEPENDENCY-TESTS.md).
 - Bug found and fixed: the same `@id` in two files was accepted by the planner (only `bddr validate` caught it), so one node overwrote the other; it is now a plan error ("Scenario id ... is duplicated at ..."), reported once by `validate`.
 - Mutation check: 10 injected bugs in planner, scheduler and sharding, all caught. Three repeated runs of the core and runtime suites gave identical results.
+
+### 2026-11-28: dropped `bddx` everywhere it mattered; removed `bddr migrate`
+- Audited the whole repo (excluding `node_modules`/`.git`/`dist`) for "bddx": only legitimate historical mentions were left
+  (ADR-026, the session log, and the `bddr migrate` codemod itself).
+- Pointed the two showcase examples (`playwright-showcase`, `selenium-showcase`) at the published `@bddr/*` npm packages
+  (`^0.1.1`) instead of `file:` links to the monorepo; reinstalled and verified `build` + `validate` pass against them.
+- Removed `bddr migrate`: the bddx-to-bddr migration is long done and no bddx-era projects remain to convert. Deleted
+  `cli/src/migrate.ts` and its test, the CLI wiring (`main.ts`), the `--write` option, the `index.ts` export, and the
+  `website/src/reference-cli.page` row. Verified: typecheck clean, 460 of 460 tests (run from the `$HOME/work` mirror —
+  the cloud sandbox's own `node_modules` has macOS native bindings and can't run vitest directly), `bddr --help` no
+  longer lists `migrate`.
+- Fixed two stale "not on npm yet" notes (`why-bddr.page`, `sharding.page`) now that all seven packages are published
+  via Trusted Publishing (0.1.1).
+- Still showing "bddx" on screen (pixels, not text — can't fix from the sandbox, no root to install headless Chromium's
+  missing shared libs): `first-run-terminal.png`, `debug-prompt.png`, `first-project-report.png`, `data-driven-report.png`.
+  Retake with `npx bddr run` / `npx bddr run --debug` on the Mac.

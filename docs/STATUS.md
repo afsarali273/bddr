@@ -207,12 +207,14 @@ scenarioRetry, timeout), `defaultMode`, `logLevel`, `retry` (scenario, delay, ba
 
 ### 4.1 Next (in order)
 1. **Release readiness for v0.1** (nothing here is built yet)
-   - DONE (2026-11-23): MIT licence, package metadata, CI and release workflows, `bddr migrate`, the three small fixes.
-   - DONE (2026-11-23): published `@bddr/core`, `runtime`, `reporters`, `cli`, `playwright`, `selenium` and `axios` 0.1.0 to npm; the docs now use `npm i`. Still open: add a Trusted Publisher on each package so tags publish without tokens ( create the org, publish 0.1.0 of each package once by hand, add a Trusted Publisher on each (repo `afsarali273/bddr`, workflow `release.yml`; no token needed), then push a `v0.1.0` tag). Check that the scope, the `bddr` name and any domains are free. Then remove the
-     "Not on npm yet" notes from the docs (search the site for that text).
-   - `bddr migrate` codemod for projects that used the old bddx names (`bddx.config.ts`, `BDDX_*`, `.bddx/`, `@bddx/*`).
+   - DONE (2026-11-23): MIT licence, package metadata, CI and release workflows, the three small fixes.
+   - DONE: `@bddr/core`, `runtime`, `reporters`, `cli`, `playwright`, `selenium` and `axios` are published on npm (now at 0.1.1,
+     via Trusted Publishing, no token needed); the docs use `npm i` and no longer say "Not on npm yet" anywhere.
+   - DONE (2026-11-28): removed the `bddr migrate` codemod (and its help text, tests and docs mention) now that the bddx-to-bddr
+     migration is long complete and no bddx-era projects remain to migrate.
    - Retake the screenshots that still show "bddx": `first-run-terminal.png`, `debug-prompt.png`, `first-project-report.png` (and
-     `data-driven-report.png`, which is a copy of it); capture a clean-pass `report-overview.png`.
+     `data-driven-report.png`, which is a copy of it); capture a clean-pass `report-overview.png`. Needs a machine that can launch
+     headless Chromium (this isn't possible from the cloud sandbox: no root to install the missing shared libs).
    - Run the live `playwright-showcase` and `selenium-showcase` projects after the rename (not run since).
    - CI workflow that runs `npm run verify`.
    - Small fixes: warn when `--shard` meets `@exclusive`; better default for `--results` in `bddr docs`; `AfterWorker` still runs after
