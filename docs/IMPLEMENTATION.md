@@ -341,6 +341,32 @@ parent (coordinator)                                   worker process wK (forked
 - `--dry-run` always uses the inline pool. Ctrl+C aborts the run, flushes hooks/reporters where possible, kills process
   workers, and exits 130; a worker also exits when the parent disconnects.
 
+## 2f-bis. Projects (ADR-029, `docs/design/projects.md`)
+
+- **Config → specs (cli `projects.ts`).** `selectProjects` applies `--project` (names/globs) and pulls in `dependsOn`
+  projects unless `--no-deps` (then `dependsOn` is trimmed to the kept projects). `--matrix` replaces config projects
+  (`matrixProjects`, cross product, names = values joined by `-`). `resolveProjectParams` gives each project
+  `{...config params, ...project params, ...-D}` and warns when `-D` overrides a project param. `features` globs become
+  `uris`. `--set projects.<name>.x` is handled in `applySetOverrides`. Workers receive `projects`/`matrix` in the run
+  request and rebuild the same plan (fingerprint covers the copy ids).
+- **Plan (core `planner.ts` → `buildProjectsPlan`).** One `buildBasePlan` per project over the ORIGINAL scenarios
+  (selection = run selection ∩ project `tags`/`uris`; a selected scenario with `project` set is pinned to that project,
+  used by `--rerun-failed` and `--shard`), then namespaced: node ids `<id>@<p>`, dep targets, `pulledInBy`, groups
+  `<g>@<p>` (with `baseName`/`project`), `order = order * nProjects + projectIndex`. Locks/exclusive unchanged (global).
+  Project `dependsOn`: every node gets hard deps on every node of the other project (`via: project:<name>`); with
+  `withDeps` the dependency project is pulled in whole. Errors are de-duplicated; one seen in only some projects gets
+  ` (project a, b)`. `plan.projects` carries `{ name, params, use, dependsOn }`.
+- **Executor.** Feature and rule scope keys include the project (`featureKey`, `ruleKey`). Group hooks filter and
+  `ctx.groups`/`groupName` use the group's `baseName`; events use the namespaced name plus `project`. A `ProjectState`
+  per project (`'' ` = none) holds frozen params (`{...opts.params, ...project.params}`), `ctx.project` and its own
+  worker `FixtureCache`/`FixtureHost`, so worker fixtures are per project per process; all are closed at the end.
+  `ctx.from(id)` prefers the copy in the caller's project.
+- **Plugins** call `projectOptions(ctx, '<name>', options)` (runtime `projects.ts`, deep merge of plain objects).
+  The CLI warns about `use` keys that match no loaded plugin.
+- **Reports.** Events carry `project` (planned scenario, feature/group started/finished) and `planReady.projects`.
+  Console adds `[p]`, JUnit makes one suite per feature and project, HTML has a Projects card, a project selector
+  (`#results?project=p`) and badges. Cucumber Messages and living docs do not separate projects yet.
+
 ## 2c-quater. Real Playwright project
 
 `examples/playwright-showcase` is a standalone TypeScript consumer project rather than a framework package. It depends

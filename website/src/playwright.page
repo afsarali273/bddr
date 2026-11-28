@@ -107,6 +107,15 @@ Feature: Checkout journey
   <li>If you select one scenario of the feature, it runs alone on a new session and does not replay the earlier ones.</li>
 </ul>
 
+<h2>Several browsers or devices in one run</h2>
+<p>Use <a href="projects.html">projects</a>. Put Playwright settings under <code>use.playwright</code>; they are merged over the options above, and each project gets its own browser.</p>
+<cb title="bddr.config.ts">projects: [
+  { name: 'chromium', use: { playwright: { browser: 'chromium' } } },
+  { name: 'firefox', use: { playwright: { browser: 'firefox' } } },
+  { name: 'pixel', use: { playwright: { device: 'Pixel 7', context: { locale: 'de-DE' } } } },
+],</cb>
+<p>Or without config changes: <code>npx bddr run --matrix browser=chromium,firefox,webkit</code>.</p>
+
 <h2>Run it</h2>
 <cb lang="bash">$ npx bddr run -D browser=firefox
 $ npx bddr run -D headed=true --workers 1

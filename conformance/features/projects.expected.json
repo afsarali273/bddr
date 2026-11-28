@@ -1,0 +1,20 @@
+{
+  "config": {
+    "workers": 1,
+    "projects": [
+      { "name": "setup", "tags": "@setup" },
+      { "name": "staging", "tags": "not @setup", "dependsOn": ["setup"], "params": { "env": "staging" } },
+      { "name": "prod", "tags": "@smoke", "dependsOn": ["setup"], "params": { "env": "prod" } }
+    ]
+  },
+  "scenarios": {
+    "projects.feature::seed@setup": "passed",
+    "login@staging": "passed",
+    "login@prod": "passed",
+    "projects.feature::checkout@staging": "passed",
+    "broken@staging": "failed",
+    "projects.feature::after-broken@staging": "skipped"
+  },
+  "trace": ["seed", "env=staging [staging]", "env=prod [prod]", "env=staging [staging]"],
+  "success": false
+}

@@ -35,3 +35,4 @@ export {
   type WorkerExecutor,
   type WorkerSetup,
 } from './pool.js';
+export { projectOptions, mergeDeep } from './projects.js';

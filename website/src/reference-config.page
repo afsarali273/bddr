@@ -12,6 +12,7 @@ lede: All options go at the top level of defineConfig, and every one except prof
 <tr><td><code>dataDir</code></td><td>string</td><td>the config folder</td><td>Folder for <code>@data:</code> files. With a profile, <code>&lt;dataDir&gt;/&lt;profile&gt;/file</code> is tried first.</td></tr>
 <tr><td><code>language</code></td><td>string</td><td><code>'en'</code></td><td>Default Gherkin language.</td></tr>
 <tr><td><code>plugins</code></td><td>array</td><td></td><td>Package names, file paths, <code>[name, options]</code> pairs or plugin objects. See <a href="plugins.html">How plugins work</a>.</td></tr>
+<tr><td><code>projects</code></td><td>array</td><td></td><td>Run every selected scenario once per project: <code>{ name, tags?, features?, params?, use?, dependsOn? }</code>. See <a href="projects.html">Projects</a>.</td></tr>
 </tbody></table></div>
 
 <h2>Selection and values</h2>

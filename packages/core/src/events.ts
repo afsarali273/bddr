@@ -63,6 +63,9 @@ export interface PlannedScenario {
   exclusive?: boolean;
   /** Not selected by the user; included as a dependency of these scenarios. */
   pulledInBy?: string[];
+  /** Projects: the project of this copy (`id` is `<baseId>@<project>`). */
+  project?: string;
+  baseId?: string;
 }
 
 export interface PlannedGroup {
@@ -72,6 +75,9 @@ export interface PlannedGroup {
   dependsOn: string[];
   members: string[];
   timeoutMs?: number;
+  /** Projects: the name as written (`checkout` for `checkout@firefox`) and the project. */
+  baseName?: string;
+  project?: string;
 }
 
 /** Emitted once, after selection, before anything executes. */
@@ -81,6 +87,8 @@ export interface PlanReady extends Base {
   /** Max concurrent scenarios. */
   workers?: number;
   groups?: PlannedGroup[];
+  /** Projects in this run (config order). Absent when the run has no projects. */
+  projects?: string[];
 }
 
 export interface GroupStarted extends Base {
@@ -88,6 +96,8 @@ export interface GroupStarted extends Base {
   group: string;
   /** Group attempt (> 1 when a retry group re-runs). */
   attempt?: number;
+  /** Projects: `group` is `<name>@<project>`. */
+  project?: string;
 }
 
 export interface GroupFinished extends Base {
@@ -95,12 +105,15 @@ export interface GroupFinished extends Base {
   group: string;
   status: Status;
   attempt?: number;
+  project?: string;
 }
 
 export interface FeatureStarted extends Base {
   type: 'featureStarted';
   uri: string;
   name: string;
+  /** Projects: the feature runs once per project. */
+  project?: string;
 }
 
 export interface FeatureFinished extends Base {
@@ -108,6 +121,7 @@ export interface FeatureFinished extends Base {
   uri: string;
   name: string;
   status: Status;
+  project?: string;
 }
 
 export interface HookStarted extends Base {

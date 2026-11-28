@@ -1,7 +1,7 @@
 import type { ScenarioInstance } from '../model.js';
 import { compileTagExpression } from '../tags.js';
 import { parseDuration } from '../step-tags.js';
-import type { GroupConfig, Plan, PlanDependency, PlanError, PlanGroup, PlanNode, PlanOptions } from './types.js';
+import type { GroupConfig, Plan, PlanDependency, PlanError, PlanGroup, PlanNode, PlanOptions, PlanProject } from './types.js';
 
 interface RawDep {
   ref: string;
@@ -55,8 +55,15 @@ function baseOrder(scenarios: readonly ScenarioInstance[]): ScenarioInstance[] {
  * Build and validate the execution plan.
  * @param all      every parsed scenario (needed to resolve dependency targets and pull them in)
  * @param selected the user's selection (tags, names, lines); dependencies are added when withDeps
+ *
+ * With `options.projects`, every selected scenario is copied once per project that selects it (see buildProjectsPlan).
  */
 export function buildPlan(all: readonly ScenarioInstance[], selected: readonly ScenarioInstance[], options: PlanOptions = {}): Plan {
+  if (options.projects?.length) return buildProjectsPlan(all, selected, options);
+  return buildBasePlan(all, selected, options);
+}
+
+function buildBasePlan(all: readonly ScenarioInstance[], selected: readonly ScenarioInstance[], options: PlanOptions = {}): Plan {
   const errors: PlanError[] = [];
   const err = (message: string, s?: ScenarioInstance) =>
     errors.push({ message, ...(s ? { scenarioId: s.id, uri: s.uri, line: s.line } : {}) });
@@ -420,6 +427,7 @@ export function explainNode(plan: Plan, id: string): string {
     return `"${id}" is not in the plan.${close.length ? ` Did you mean:\n  ${close.join('\n  ')}` : ''}`;
   }
   const lines = [`${n.id}`, `  ${n.scenario.uri}:${n.scenario.line}  "${n.scenario.name}"`];
+  if (n.project) lines.push(`  project: ${n.project}`);
   lines.push(n.pulledInBy ? `  included: not selected, pulled in as a dependency of ${n.pulledInBy.join(', ')}` : '  included: selected');
   lines.push(`  groups: ${n.groups.length ? n.groups.map((g) => `${g} (${plan.groups.get(g)?.mode})`).join(', ') : '(default)'}`);
   lines.push(`  priority: ${n.priority}${n.exclusive ? ', exclusive (runs alone)' : ''}`);
@@ -432,6 +440,192 @@ export function explainNode(plan: Plan, id: string): string {
   const dependents = plan.nodes.filter((m) => m.deps.some((d) => d.target === n.id)).map((m) => m.id);
   if (dependents.length) lines.push(`  needed by: ${dependents.join(', ')}`);
   return lines.join('\n');
+}
+
+/** Project names: letters, digits, `.`, `_`, `-`; not only digits (ids already use `@<line>` for collisions). */
+export const PROJECT_NAME = /^[A-Za-z0-9][\w.-]*$/;
+
+export function isValidProjectName(name: string): boolean {
+  return PROJECT_NAME.test(name) && !/^\d+$/.test(name);
+}
+
+/** `<id>@<project>`: the id of a scenario's copy in a project. */
+export function projectScenarioId(id: string, project: string): string {
+  return `${id}@${project}`;
+}
+
+/** Split a copy id into base id and project when its last `@` segment is one of `projects`. */
+export function splitProjectId(id: string, projects: Iterable<string>): { baseId: string; project?: string } {
+  const at = id.lastIndexOf('@');
+  if (at > 0) {
+    const p = id.slice(at + 1);
+    for (const name of projects) if (name === p) return { baseId: id.slice(0, at), project: p };
+  }
+  return { baseId: id };
+}
+
+/**
+ * Projects: run the selection once per project. Each project gets its own plan built from the ORIGINAL scenarios
+ * (so dependencies, groups and serial features resolve inside the project exactly as without projects), then ids
+ * and group names are namespaced with `@<project>` and the plans are merged. Locks and @exclusive stay global
+ * (they live on nodes, unchanged). A project's `dependsOn` makes each of its nodes wait (hard) for every node of
+ * those projects, and pulls those projects in (whole) when `withDeps`.
+ */
+function buildProjectsPlan(all: readonly ScenarioInstance[], selected: readonly ScenarioInstance[], options: PlanOptions): Plan {
+  const specs = options.projects ?? [];
+  const errors: PlanError[] = [];
+  const names = new Set<string>();
+  for (const p of specs) {
+    if (!isValidProjectName(p.name)) {
+      errors.push({ message: `projects: invalid name "${p.name}" (letters, digits, ".", "_", "-"; not only digits)` });
+    } else if (names.has(p.name)) errors.push({ message: `projects: duplicate name "${p.name}"` });
+    names.add(p.name);
+  }
+  const byName = new Map(specs.map((p) => [p.name, p]));
+  for (const p of specs) {
+    for (const d of p.dependsOn ?? []) {
+      if (!byName.has(d)) errors.push({ message: `projects.${p.name}.dependsOn: unknown project "${d}"` });
+      else if (d === p.name) errors.push({ message: `projects.${p.name}.dependsOn: a project cannot depend on itself` });
+    }
+  }
+  // project dependency cycles
+  const visiting = new Set<string>();
+  const done = new Set<string>();
+  const cycleAt = (n: string, path: string[]): string[] | undefined => {
+    if (done.has(n)) return undefined;
+    if (visiting.has(n)) return [...path.slice(path.indexOf(n)), n];
+    visiting.add(n);
+    for (const d of byName.get(n)?.dependsOn ?? []) {
+      if (!byName.has(d) || d === n) continue;
+      const c = cycleAt(d, [...path, n]);
+      if (c) return c;
+    }
+    visiting.delete(n);
+    done.add(n);
+    return undefined;
+  };
+  for (const p of specs) {
+    const c = cycleAt(p.name, []);
+    if (c) {
+      errors.push({ message: `projects: dependency cycle ${c.join(' -> ')}` });
+      break;
+    }
+  }
+  if (errors.length) return { nodes: [], byId: new Map(), groups: new Map(), workers: options.workers ?? 1, errors };
+
+  const filters = new Map<string, (s: ScenarioInstance) => boolean>();
+  for (const p of specs) {
+    let tagPred: ((tags: string[]) => boolean) | undefined;
+    if (p.tags) {
+      try {
+        tagPred = compileTagExpression(p.tags);
+      } catch (e) {
+        errors.push({ message: `projects.${p.name}.tags: ${(e as Error).message}` });
+      }
+    }
+    const uris = p.uris ? new Set(p.uris) : undefined;
+    filters.set(p.name, (s) => (!uris || uris.has(s.uri)) && (!tagPred || tagPred(s.tags.map((t) => t.name))));
+  }
+  if (errors.length) return { nodes: [], byId: new Map(), groups: new Map(), workers: options.workers ?? 1, errors };
+
+  // --- selection per project (scenarios pinned to a project via `project` count only there)
+  const original = new Map(all.map((s) => [s.id, s]));
+  const selection = new Map<string, ScenarioInstance[]>(specs.map((p) => [p.name, []]));
+  for (const s of selected) {
+    const base = original.get(s.baseId ?? s.id);
+    if (!base) {
+      errors.push({ message: `Selected scenario "${s.id}" is not among all scenarios`, scenarioId: s.id });
+      continue;
+    }
+    for (const p of specs) {
+      if (s.project !== undefined ? s.project === p.name : filters.get(p.name)!(base)) selection.get(p.name)!.push(base);
+    }
+  }
+  const userSelected = new Map([...selection].map(([k, v]) => [k, new Set(v.map((s) => s.id))]));
+  // --- project dependencies pull in whole projects
+  const pulledProject = new Map<string, string[]>(); // project -> projects that pulled it in
+  if (options.withDeps ?? true) {
+    const queue = specs.filter((p) => selection.get(p.name)!.length).map((p) => p.name);
+    const seen = new Set(queue);
+    while (queue.length) {
+      const n = queue.shift()!;
+      for (const d of byName.get(n)!.dependsOn ?? []) {
+        pulledProject.set(d, [...(pulledProject.get(d) ?? []), n]);
+        if (seen.has(d)) continue;
+        seen.add(d);
+        queue.push(d);
+      }
+    }
+    for (const [d] of pulledProject) {
+      const have = new Set(selection.get(d)!.map((s) => s.id));
+      for (const s of all) if (filters.get(d)!(s) && !have.has(s.id)) selection.get(d)!.push(s);
+    }
+  }
+
+  // --- one plan per project, namespaced and merged
+  const nodes: PlanNode[] = [];
+  const groups = new Map<string, PlanGroup>();
+  const projects: PlanProject[] = [];
+  const errorProjects = new Map<string, { error: PlanError; projects: string[] }>();
+  const count = specs.length;
+  specs.forEach((p, pi) => {
+    const sel = selection.get(p.name)!;
+    if (!sel.length) return;
+    const { projects: _ignored, ...base } = options;
+    const sub = buildBasePlan(all, sel, base);
+    for (const e of sub.errors) {
+      const key = `${e.message}|${e.uri ?? ''}|${e.line ?? ''}`;
+      const hit = errorProjects.get(key);
+      if (hit) hit.projects.push(p.name);
+      else errorProjects.set(key, { error: e, projects: [p.name] });
+    }
+    const ns = (id: string) => projectScenarioId(id, p.name);
+    const nsGroup = (g: string) => `${g}@${p.name}`;
+    for (const n of sub.nodes) {
+      const scenario: ScenarioInstance = { ...n.scenario, id: ns(n.scenario.id), baseId: n.scenario.id, project: p.name };
+      const pulled =
+        n.pulledInBy ?? (!userSelected.get(p.name)!.has(n.id) && pulledProject.has(p.name) ? pulledProject.get(p.name)!.map((x) => `project:${x}`) : undefined);
+      nodes.push({
+        ...n,
+        id: ns(n.id),
+        scenario,
+        project: p.name,
+        groups: n.groups.map(nsGroup),
+        deps: n.deps.map((d) => ({ ...d, target: ns(d.target) })),
+        order: n.order * count + pi,
+        ...(pulled ? { pulledInBy: pulled.map((x) => (x.startsWith('project:') ? x : ns(x))) } : {}),
+      });
+    }
+    for (const g of sub.groups.values()) {
+      groups.set(nsGroup(g.name), {
+        ...g,
+        name: nsGroup(g.name),
+        baseName: g.name,
+        project: p.name,
+        dependsOn: g.dependsOn.map(nsGroup),
+        members: g.members.map(ns),
+      });
+    }
+    projects.push({ name: p.name, params: { ...(p.params ?? {}) }, use: { ...(p.use ?? {}) }, dependsOn: [...(p.dependsOn ?? [])] });
+  });
+  for (const { error, projects: ps } of errorProjects.values()) {
+    const everywhere = ps.length === projects.length;
+    errors.push(everywhere ? error : { ...error, message: `${error.message} (project ${ps.join(', ')})` });
+  }
+  nodes.sort((a, b) => a.order - b.order);
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  // project dependencies: every node waits (hard) for every node of the projects it depends on
+  const inPlan = new Set(projects.map((p) => p.name));
+  for (const p of projects) {
+    const targets = p.dependsOn.filter((d) => inPlan.has(d));
+    if (!targets.length) continue;
+    const before = nodes.filter((n) => targets.includes(n.project!));
+    for (const n of nodes) {
+      if (n.project !== p.name) continue;
+      for (const t of before) if (!n.deps.some((d) => d.target === t.id)) n.deps.push({ target: t.id, soft: false, via: `project:${t.project}` });
+    }
+  }
+  return { nodes, byId, groups, workers: options.workers ?? 1, errors, projects };
 }
 
 export type { PlanDependency };

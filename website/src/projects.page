@@ -1,0 +1,95 @@
+title: Projects (several browsers, devices or environments)
+section: Orchestration
+desc: Run the same scenarios several times in one run, once per project: Chromium and Firefox, desktop and phone, staging and production.
+lede: A project is one configuration of your run. bddr runs every selected scenario once per project, in one run with one report. The core knows nothing about browsers; each plugin reads its own settings from the project.
+---
+<h2>Define projects</h2>
+<cb title="bddr.config.ts">import { defineConfig } from '@bddr/cli';
+import { playwright } from '@bddr/playwright';
+import { axios } from '@bddr/axios';
+
+export default defineConfig({
+  plugins: [playwright({ screenshot: 'only-on-failure' }), axios({ baseURL: 'https://api.example.com' })],
+  projects: [
+    { name: 'setup', features: 'features/setup/**' },
+    { name: 'chromium', dependsOn: ['setup'], tags: '@ui', use: { playwright: { browser: 'chromium', context: { locale: 'de-DE' } } } },
+    { name: 'firefox', dependsOn: ['setup'], tags: '@ui', use: { playwright: { browser: 'firefox' } } },
+    { name: 'mobile', dependsOn: ['setup'], tags: '@ui and @mobile', use: { playwright: { device: 'Pixel 7' } } },
+    { name: 'staging-api', tags: '@api', params: { env: 'staging' }, use: { axios: { baseURL: 'https://staging.api.example.com' } } },
+  ],
+});</cb>
+<table>
+<tr><th>Field</th><th>Meaning</th></tr>
+<tr><td><code>name</code></td><td>Required and unique. Letters, digits, <code>.</code>, <code>_</code>, <code>-</code>; not only digits.</td></tr>
+<tr><td><code>tags</code></td><td>Tag expression: which scenarios this project runs, on top of the run's own selection.</td></tr>
+<tr><td><code>features</code></td><td>Glob or globs: which spec files this project runs.</td></tr>
+<tr><td><code>params</code></td><td>Added to <code>ctx.params</code> for this project's scenarios.</td></tr>
+<tr><td><code>use</code></td><td>Plugin settings, one key per plugin name. Merged over the options you gave the plugin.</td></tr>
+<tr><td><code>dependsOn</code></td><td>Projects that must finish first. If one of their scenarios fails, this project's scenarios are skipped.</td></tr>
+</table>
+<p>Without <code>projects</code> nothing changes: ids, reports and history stay exactly as before.</p>
+
+<h2>What runs where</h2>
+<p>Each copy of a scenario gets the id <code>&lt;id&gt;@&lt;project&gt;</code>, for example <code>checkout@firefox</code>. Inside a project everything works as without projects:</p>
+<ul>
+  <li><code>@dependsOn</code>, <code>@requires</code>, group <code>dependsOn</code> and serial features resolve to copies in the same project.</li>
+  <li><code>ctx.from('login')</code> reads the copy of <code>login</code> in the same project.</li>
+  <li>Groups, features and rules are opened once per project. <code>BeforeGroup</code>, <code>BeforeFeature</code> and feature fixtures (a reused browser session) are separate for each project. Group hooks and <code>ctx.groups.checkout</code> still use the plain group name.</li>
+  <li>Worker fixtures, such as the browser, are created once per worker <em>per project</em>, so Chromium and Firefox never share a browser.</li>
+</ul>
+<p>Some things are shared by all projects:</p>
+<ul>
+  <li><code>BeforeAll</code>/<code>AfterAll</code> and <code>BeforeWorker</code>/<code>AfterWorker</code> run once.</li>
+  <li>Locks and <code>@exclusive</code> are global, because a lock names a real resource, such as a test account or a database.</li>
+  <li>External state is shared too. If two projects write to the same backend, give each project its own data through <code>params</code>.</li>
+</ul>
+<p>In steps and hooks, <code>ctx.project</code> is <code>{ name, use }</code> and <code>ctx.scenario.project</code> is the project name. Both are undefined when the run has no projects.</p>
+
+<h2>Run some projects</h2>
+<cb lang="bash">$ npx bddr run --project firefox            # firefox, plus setup (it depends on it)
+$ npx bddr run --project firefox --no-deps  # firefox only
+$ npx bddr run --project 'pw-*'             # globs
+$ npx bddr plan                             # how many scenarios each project runs</cb>
+<p><code>--project</code> works with <code>run</code>, <code>list</code>, <code>plan</code> and <code>validate</code>, and combines with <code>--tags</code>, <code>--name</code>, paths and <code>--shard</code>.</p>
+
+<h2>Projects from the command line</h2>
+<p><code>--matrix</code> builds projects from params, without touching the config. It replaces the config's projects for that run.</p>
+<cb lang="bash">$ npx bddr run --matrix browser=chromium,firefox,webkit
+$ npx bddr run --matrix browser=chromium,firefox --matrix env=staging,prod   # 4 projects</cb>
+<p>Each combination is a project named by its values (<code>chromium-staging</code>) with those values in <code>ctx.params</code>. The Playwright, Selenium and axios plugins already read <code>browser</code>, <code>device</code>, <code>baseURL</code>, <code>server</code> and <code>token</code> from the params, so this works with them out of the box.</p>
+
+<h2>Change one project</h2>
+<cb lang="bash">$ npx bddr run --set projects.firefox.params.env=uat
+$ npx bddr run --set 'projects.firefox.use={"playwright":{"headless":false}}'</cb>
+<p>Params are merged in this order, later wins: config <code>params</code>, the project's <code>params</code>, CLI <code>-D</code>. When <code>-D</code> overrides a param a project sets, bddr prints a warning.</p>
+
+<h2>How plugins read their settings</h2>
+<p>A plugin merges its part of <code>use</code> over its own options with <code>projectOptions()</code>. Plain objects are merged deeply; arrays are replaced.</p>
+<cb title="my-plugin.ts">import { defineFixture, definePlugin, projectOptions } from '@bddr/runtime';
+
+export default definePlugin({
+  name: 'myapp',
+  setup(options: { url?: string; timeoutMs?: number } = {}) {
+    defineFixture('client', (ctx) => {
+      const o = projectOptions(ctx, 'myapp', options); // options + projects[x].use.myapp
+      return createClient(o.url, o.timeoutMs);
+    });
+  },
+});</cb>
+<p>bddr warns when a project's <code>use</code> has a key that matches no loaded plugin, which catches typos.</p>
+
+<h2>Reports</h2>
+<ul>
+  <li><strong>HTML</strong>: a Projects card on the Overview, a project selector on Results, and a project badge on every scenario. Links such as <code>#results?project=firefox</code> open the filtered view.</li>
+  <li><strong>JUnit</strong>: one <code>testsuite</code> per feature and project, for example <code>Checkout [firefox]</code>.</li>
+  <li><strong>Console</strong>: <code>[firefox]</code> after the scenario and feature names.</li>
+  <li><strong>History</strong>: kept per copy, so flakiness is measured per project.</li>
+  <li><code>--rerun-failed</code> reruns only the copies that failed, and <code>bddr report</code> merges runs per copy.</li>
+</ul>
+
+<h2>Not covered yet</h2>
+<ul>
+  <li>Different <code>workers</code>, <code>retry</code> or timeouts per project. Run those projects as separate CI jobs with <code>--project</code> for now.</li>
+  <li>Teardown projects that run after the others.</li>
+  <li>Cucumber Messages (<code>-f messages</code>) and living documentation show the scenarios, but do not separate them by project.</li>
+</ul>

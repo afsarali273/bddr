@@ -18,6 +18,26 @@ import type { GroupConfig, GroupMode, LogLevel } from '@bddr/core';
  * All globs are relative to the config file's folder.
  * Phase 3 adds `groups`, phase 4 adds `retry`.
  */
+/**
+ * A project: the selection runs once per project, each copy with the project's params and plugin settings
+ * (`use.<plugin name>`). See docs/design/projects.md.
+ *   projects: [{ name: 'firefox', tags: '@ui', use: { playwright: { browser: 'firefox' } } }]
+ */
+export interface ProjectConfig {
+  /** Unique. Letters, digits, `.`, `_`, `-`; not only digits. Copies get ids `<id>@<name>`. */
+  name: string;
+  /** Tag expression: which scenarios this project runs (on top of the run's own selection). */
+  tags?: string;
+  /** Spec globs (relative to the config folder): which files this project runs. Default: all. */
+  features?: string | string[];
+  /** Merged into ctx.params for this project (over config params; CLI -D still wins). */
+  params?: Record<string, string>;
+  /** Plugin settings, one key per plugin name: `{ playwright: { browser: 'firefox' }, axios: { baseURL } }`. */
+  use?: Record<string, unknown>;
+  /** Projects that must finish first; a failure there skips this project's scenarios. */
+  dependsOn?: string[];
+}
+
 /** A plugin module name or path, optionally with options, or a plugin object. */
 export type PluginSpec = string | [string, Record<string, unknown>] | { name: string; setup(options: Record<string, unknown>): unknown };
 
@@ -85,6 +105,11 @@ export interface BddrOptions {
    * Resolved from the config folder, so the plugin is a dependency of YOUR project, never of bddr.
    */
   plugins?: PluginSpec[];
+  /**
+   * Run every selected scenario once per project (browsers, devices, environments). CLI: --project <name|glob>
+   * (repeatable) runs some; --matrix key=a,b builds projects from params instead.
+   */
+  projects?: ProjectConfig[];
   /** Optional governance for `bddr validate`. Built-in orchestration/data tags are always allowed. */
   validation?: {
     /** Custom tag keys allowed by the project, without `@` (for example `smoke`, `owner`). */
@@ -96,12 +121,14 @@ export interface BddrOptions {
 export const OPTION_KEYS = [
   'features', 'steps', 'tags', 'name', 'reporters', 'params', 'stepTimeoutMs', 'failFast', 'strict',
   'language', 'dataDir', 'workers', 'groups', 'defaultMode', 'featureMode', 'logLevel', 'retry', 'scenarioTimeout', 'runTimeout', 'pool', 'validation', 'history', 'plugins',
+  'projects',
 ] as const;
 
 /**
  * Apply `--set path=value` overrides (repeatable), e.g.
  *   --set workers=6  --set groups.checkout.mode=serial  --set 'groups.api.dependsOn=["setup"]'
  *   --set params.baseUrl=https://qa.example.com
+ *   --set projects.firefox.params.env=uat          (projects are addressed by name)
  * Values are parsed as JSON when possible (numbers, true/false, null, arrays, objects, "quoted strings"),
  * otherwise kept as plain strings. Unknown top-level keys are rejected (typo protection).
  */
@@ -123,6 +150,17 @@ export function applySetOverrides(options: BddrOptions, sets: readonly string[])
       /* plain string */
     }
     let cur = out;
+    // projects is an array: `projects.<name>.x` addresses the project with that name
+    if (path[0] === 'projects' && path.length > 2) {
+      const list = Array.isArray(out['projects']) ? [...(out['projects'] as ProjectConfig[])] : [];
+      const i = list.findIndex((p) => p.name === path[1]);
+      if (i < 0) throw new UsageError(`--set ${raw}: no project named "${path[1]}" (projects: ${list.map((p) => p.name).join(', ') || 'none'})`);
+      out['projects'] = list;
+      const copy = { ...list[i]! };
+      list[i] = copy;
+      cur = copy as unknown as Record<string, unknown>;
+      path.splice(0, 2);
+    }
     for (const key of path.slice(0, -1)) {
       const next = cur[key];
       if (next === undefined || next === null) cur[key] = {};

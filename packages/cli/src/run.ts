@@ -28,11 +28,13 @@ import {
   specFileGlobSuffix,
   type DataLoader,
   selectScenarios,
+  splitProjectId,
   type ParsedSpec,
   type RunSummary,
   type ScenarioInstance,
 } from '@bddr/core';
 import { createDebugController, terminalIO, type DebugIO } from './debug.js';
+import { matrixProjects, resolveProjectParams, selectProjects, toProjectSpecs } from './projects.js';
 import { CancellationError, Executor, ProcessPool, TimeoutError, getGlobalRegistry, planFingerprint, type ExecuteOptions, type RetryOptions, type WorkerSetup } from '@bddr/runtime';
 import { CONSOLE_REPORTERS, createReporter, renderLivingDocs, type Reporter, type ReporterSpec } from '@bddr/reporters';
 import { applySetOverrides, DEFAULTS, loadConfig, mergeOptions, UsageError, type BddrOptions, type PluginSpec } from './config.js';
@@ -86,6 +88,10 @@ export interface RunRequest {
   signal?: AbortSignal;
   /** Internal: no CLI diagnostics (worker processes repeat the parent's preparation). */
   quiet?: boolean;
+  /** `--project`: run only these projects (names or globs) and the projects they depend on. */
+  projects?: string[];
+  /** `--matrix key=a,b` (repeatable): projects from params (cross product), replacing config `projects`. */
+  matrix?: string[];
 }
 
 export interface RunOutcome {
@@ -199,6 +205,17 @@ export async function prepareRun(req: RunRequest = {}): Promise<PreparedRun> {
   }
   const inPaths = new Set(files);
   const all = specs.flatMap((s) => s.scenarios);
+
+  // Projects: config `projects` or --matrix, filtered by --project; params resolved (config < project < -D).
+  if (req.projects?.length && !req.matrix?.length && !opts.projects?.length) {
+    throw new UsageError('--project: this config has no `projects` (add them to the config, or use --matrix key=a,b)');
+  }
+  const projectList = selectProjects(req.matrix?.length ? matrixProjects(req.matrix) : (opts.projects ?? []), req.projects, req.withDeps ?? true);
+  const { params: projectParams, warnings: projectWarnings } = resolveProjectParams(projectList, opts.params ?? {}, req.params);
+  const projects = await toProjectSpecs(projectList, projectParams, async (patterns) => (await discoverSpecs(rootDir, patterns)).files);
+  if (!req.quiet) for (const w of projectWarnings) process.stderr.write(`bddr: ${w}\n`);
+  const projectNames = projects.map((p) => p.name);
+
   let rerunIds: string[] | undefined;
   if (req.rerunFailed) {
     const file = resolve(cwd, req.rerunFailed);
@@ -207,16 +224,22 @@ export async function prepareRun(req: RunRequest = {}): Promise<PreparedRun> {
     });
     rerunIds = idsToRerun(parseNdjson(text));
   }
-  const selected = selectScenarios(
+  let selected = selectScenarios(
     all.filter((s) => inPaths.has(s.uri)),
     {
       ...(opts.tags ? { tags: opts.tags } : {}),
       ...(opts.name ? { name: opts.name } : {}),
       ...(Object.keys(lines).length ? { lines } : {}),
-      ...(rerunIds ? { ids: rerunIds } : {}),
+      ...(rerunIds && !projects.length ? { ids: rerunIds } : {}),
     },
   );
+  if (rerunIds && projects.length) {
+    // `checkout@firefox` reruns that copy only; a plain id reruns every project's copy
+    const wanted = rerunIds.map((id) => splitProjectId(id, projectNames));
+    selected = selected.flatMap((s) => wanted.filter((w) => w.baseId === s.id).map((w) => (w.project ? { ...s, project: w.project } : s)));
+  }
   let plan = buildPlan(all, selected, {
+    ...(projects.length ? { projects } : {}),
     workers: opts.workers ?? 1,
     withDeps: req.withDeps ?? true,
     ...(opts.groups ? { groups: opts.groups } : {}),
@@ -241,7 +264,9 @@ export async function prepareRun(req: RunRequest = {}): Promise<PreparedRun> {
     const sh = shardPlan(plan, spec, durations);
     const total = plan.nodes.length;
     const keep = new Set(sh.ids);
-    plan = buildPlan(all, all.filter((s) => keep.has(s.id)), {
+    const shardSelection = projects.length ? plan.nodes.filter((n) => keep.has(n.id)).map((n) => n.scenario) : all.filter((s) => keep.has(s.id));
+    plan = buildPlan(all, shardSelection, {
+      ...(projects.length ? { projects } : {}),
       workers: opts.workers ?? 1,
       withDeps: false,
       ...(opts.groups ? { groups: opts.groups } : {}),
@@ -265,6 +290,7 @@ export async function prepareRun(req: RunRequest = {}): Promise<PreparedRun> {
     ...(req.sets?.length ? [`--set: ${req.sets.join(' ')}`] : []),
     `specs: ${files.length} selected file(s), ${allFiles.length} parsed; scenarios: ${all.length} total, ${selected.length} selected`,
     `plan: ${plan.nodes.length} node(s), workers=${plan.workers}${opts.defaultMode ? `, defaultMode=${opts.defaultMode}` : ''}`,
+    ...(projects.length ? [`projects: ${projects.map((p) => `${p.name} (${plan.nodes.filter((n) => n.project === p.name).length})`).join(', ')}`] : []),
     ...(rerunIds ? [`rerun: ${rerunIds.length} scenario(s) did not pass in ${req.rerunFailed}`] : []),
   ]);
   return { rootDir, opts, rerunIds, specs: specs.filter((s) => inPaths.has(s.uri) || plan.nodes.some((n) => n.scenario.uri === s.uri)), all, selected, plan };
@@ -535,6 +561,14 @@ export async function loadSupportCode(rootDir: string, opts: BddrOptions, quiet 
   const supportFiles = await discoverSupportFiles(rootDir, asArray(opts.steps ?? DEFAULTS.steps));
   for (const f of supportFiles) await import(pathToFileURL(f).href);
   if (!quiet) {
+    // projects.x.use.<key>: every key should name a loaded plugin (catches typos; the core never reads `use`)
+    for (const p of opts.projects ?? []) {
+      for (const key of Object.keys(p.use ?? {})) {
+        if (!plugins.includes(key)) {
+          process.stderr.write(`bddr: projects.${p.name}.use.${key}: no plugin named "${key}" is loaded (plugins: ${plugins.join(', ') || 'none'})\n`);
+        }
+      }
+    }
     cliDebug(opts.logLevel, [
       ...(plugins.length ? [`plugins: ${plugins.join(', ')}`] : []),
       `support code: ${supportFiles.length} file(s), ${registry.stepDefinitions.length} step(s), ${registry.hookDefinitions.length} hook(s), ${registry.fixtureDefinitions.size} fixture(s)`,

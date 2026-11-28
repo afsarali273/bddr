@@ -251,3 +251,22 @@ A clean install of `@bddr/cli` 0.1.0 showed `npm audit` warnings: core depended 
 ## ADR-028 The step catalogue is the interface between bddr and its tools (2026-11-23)
 
 The VS Code extension, AI assistants and the Java and Python ports all need to know which steps a project defines. Parsing source code for that would need one parser per language and would break on dynamic registration. Instead each runtime reports its own registry: `bddr steps --json` prints `{ schemaVersion: 1, language, steps, hooks, fixtures }`, each with pattern, kind (`expression` or `regex`), tags and a project-relative `file` and `line`. Absolute paths never appear (hook names that embed them are cleaned), so the output is the same on every machine. A tool calls the `bddr` in the project and does not care which language answers. Every port must implement `bddr steps --json` with this schema; `language` says which runtime produced it. Bump `schemaVersion` for breaking changes only.
+
+## ADR-029 Projects: one run, several configurations, owned by the core (2026-11-28)
+
+**Context.** Users want Playwright-style `projects` (run the suite on Chromium and Firefox, a phone, staging and
+production) in one run with one report. bddr's core must stay independent of Playwright, Selenium and axios.
+
+**Decision.** `projects` is a core config option. A project has a name, a selection (`tags`, `features`), `params`,
+`dependsOn` and an opaque `use` object keyed by plugin name. The planner copies each selected scenario per project
+(id `<id>@<project>`) and resolves dependencies, groups, features and rules inside the project; locks and `@exclusive`
+stay global; worker fixtures are created per project. Plugins read `use.<their name>` through `projectOptions()`.
+CLI: `--project`, `--matrix`, `--set projects.<name>.x`. Events gain an optional `project` field. Design:
+[design/projects.md](design/projects.md).
+
+**Alternatives.** Projects inside the Playwright plugin only (no single run or report, Selenium left out); one executor
+per project (simpler isolation, but no shared worker budget, locks or one summary).
+
+**Consequences.** Without `projects` nothing changes. The Java and Python ports implement the same rules (conformance).
+Project names cannot be only digits (ids already use `@<line>` for collisions).
+

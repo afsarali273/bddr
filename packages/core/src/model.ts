@@ -123,6 +123,13 @@ export interface ScenarioInstance {
   steps: StepInstance[];
   /** Present when this instance came from a Scenario Outline row. */
   example?: ExampleRef;
+  /**
+   * Projects (`projects` in config): the project this copy runs in. The copy's `id` is `<baseId>@<project>`.
+   * A scenario passed to `buildPlan` as `selected` with `project` set is selected in that project only.
+   */
+  project?: string;
+  /** Projects: the id of the scenario this copy was made from. */
+  baseId?: string;
 }
 
 export interface ParseErrorInfo {

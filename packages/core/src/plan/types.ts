@@ -47,7 +47,35 @@ export interface GroupConfig {
   timeout?: string | number;
 }
 
+/**
+ * A project: the whole selection runs once per project (Playwright-style), each copy with the project's params and
+ * `use`. The core never reads `use`: plugins read `use.<plugin name>`. See docs/design/projects.md.
+ */
+export interface ProjectSpec {
+  name: string;
+  /** Tag expression: which scenarios this project runs (on top of the run's selection). */
+  tags?: string;
+  /** Spec files (uris relative to the root) this project runs. Unset = all. The CLI resolves `features` globs. */
+  uris?: readonly string[];
+  /** Final params for this project's scenarios (the CLI merges config params, project params and -D). */
+  params?: Record<string, string>;
+  /** Plugin settings, one key per plugin name. Opaque to the core. */
+  use?: Record<string, unknown>;
+  /** Projects that must finish first; a failure there skips this project's scenarios. */
+  dependsOn?: string[];
+}
+
+/** A project as the plan keeps it (only projects that have scenarios in the plan). */
+export interface PlanProject {
+  name: string;
+  params: Record<string, string>;
+  use: Record<string, unknown>;
+  dependsOn: string[];
+}
+
 export interface PlanOptions {
+  /** Run every selected scenario once per project. Unset or empty: no projects (ids unchanged). */
+  projects?: readonly ProjectSpec[];
   groups?: Record<string, GroupConfig>;
   /** Max scenarios running at once in the whole run. Default 1 (serial). */
   workers?: number;
@@ -94,6 +122,8 @@ export interface PlanNode {
   quarantined: boolean;
   /** Runs in file order within its feature (@serial feature, `featureMode: 'serial'`) or rule (@serial rule). */
   serial?: 'feature' | 'rule';
+  /** Projects: the project of this copy (also on `scenario.project`). */
+  project?: string;
 }
 
 export interface PlanGroup {
@@ -114,6 +144,9 @@ export interface PlanGroup {
   retryMembers: 'all' | 'failed';
   /** Time budget for one group attempt in milliseconds. */
   timeoutMs?: number;
+  /** Projects: the group's name as written (`checkout` for `checkout@firefox`); hooks and `ctx.groups` use it. */
+  baseName?: string;
+  project?: string;
 }
 
 export interface PlanError {
@@ -130,4 +163,6 @@ export interface Plan {
   groups: Map<string, PlanGroup>;
   workers: number;
   errors: PlanError[];
+  /** Projects with scenarios in this plan, in config order. Unset when the run has no projects. */
+  projects?: PlanProject[];
 }

@@ -133,6 +133,7 @@ in TS/Java; the annotated document is the report. Design note: [design/code-link
 ## Phase 6: Ecosystem
 
 - [ ] Plugin API (data loaders, reporters, parameter types, retry analyzers, plan modifiers)
+- [x] Projects: one run under several configurations (browsers, devices, environments), core-owned, plugins read `use.<name>` (ADR-029, `docs/design/projects.md`)
 - [x] Reusable Playwright integration package: `plugins/playwright` (browser per worker, page per scenario, failure screenshots and traces)
 - [x] Selenium plugin (`plugins/selenium`) and axios plugin (`plugins/axios`)
 - [x] Documentation site (`website/`), published to GitHub Pages by a workflow

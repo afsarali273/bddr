@@ -76,6 +76,13 @@ Then('the response status is {int}', ({ state }, status: number) => {
 <tr><td><code>newApi</code></td><td>scenario</td><td><code>newApi({ baseURL, headers })</code> gives another instance, for a second service or user. It records into the same call log.</td></tr>
 </tbody></table></div>
 
+<h2>Several environments in one run</h2>
+<p>Use <a href="projects.html">projects</a>. axios settings go under <code>use.axios</code>:</p>
+<cb title="bddr.config.ts">projects: [
+  { name: 'staging', tags: '@api', use: { axios: { baseURL: 'https://staging.api.example.com' } } },
+  { name: 'prod', tags: '@api and @smoke', params: { token: process.env.PROD_TOKEN ?? '' }, use: { axios: { baseURL: 'https://api.example.com' } } },
+],</cb>
+
 <h2>Options</h2>
 <div class="table-wrap"><table>
 <thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>

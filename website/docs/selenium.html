@@ -124,6 +124,15 @@ Feature: Checkout journey
   Scenario: Pay</code></pre></figure>
         <p><code>@reuseSession</code> needs <code>@serial</code> on the feature. <code>@freshSession</code> on a scenario opts out. The browser quits when the feature ends.</p>
 
+        <h2 id="several-browsers-in-one-run">Several browsers in one run</h2>
+        <p>Use <a href="projects.html">projects</a>. Selenium settings go under <code>use.selenium</code>, which suits a Selenium Grid well:</p>
+        <figure class="code-block" data-title="bddr.config.ts"><pre><code class="lang-ts">plugins: [selenium({ server: 'http://grid:4444' })],
+projects: [
+  { name: 'chrome', use: { selenium: { browser: 'chrome' } } },
+  { name: 'firefox', use: { selenium: { browser: 'firefox' } } },
+  { name: 'edge', use: { selenium: { browser: 'edge', windowSize: { width: 1280, height: 800 } } } },
+],</code></pre></figure>
+
         <h2 id="run-it">Run it</h2>
         <figure class="code-block"><pre><code class="lang-bash">$ npx bddr run -D browser=firefox
 $ npx bddr run -D headed=true --workers 1

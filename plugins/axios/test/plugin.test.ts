@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, afterEach, before, describe, it } from 'node:test';
-import { EventBus, buildPlan, parseSpec, type BddrEvent } from '@bddr/core';
+import { EventBus, buildPlan, parseSpec, type BddrEvent, type ProjectSpec } from '@bddr/core';
 import { Executor, Given, getGlobalRegistry, resetGlobalRegistry } from '@bddr/runtime';
 import { createAxiosPlugin, type AxiosPluginOptions } from '../src/index.js';
 
@@ -31,7 +31,7 @@ before(async () => {
 });
 after(() => new Promise<void>((r) => server.close(() => r())));
 
-async function run(options: AxiosPluginOptions, src: string, params: Record<string, string> = {}) {
+async function run(options: AxiosPluginOptions, src: string, params: Record<string, string> = {}, projects?: ProjectSpec[]) {
   resetGlobalRegistry();
   seen.length = 0;
   await createAxiosPlugin().setup(options);
@@ -48,7 +48,7 @@ async function run(options: AxiosPluginOptions, src: string, params: Record<stri
   Given('no api at all', () => {});
   const scenarios = parseSpec(src, 'api.feature').scenarios;
   const bus = new EventBus({ keepHistory: true });
-  const result = await new Executor({ registry: getGlobalRegistry(), bus, plan: buildPlan(scenarios, scenarios, { workers: 1 }), params }).execute(scenarios);
+  const result = await new Executor({ registry: getGlobalRegistry(), bus, plan: buildPlan(scenarios, scenarios, { workers: 1, ...(projects ? { projects } : {}) }), params }).execute(scenarios);
   const attachments = bus.history!.filter((e): e is Extract<BddrEvent, { type: 'attachment' }> => e.type === 'attachment');
   const errors = bus.history!.flatMap((e) => (e.type === 'stepFinished' && e.error ? [e.error.message] : []));
   const callsOf = (i = 0) => JSON.parse(attachments[i]!.encoding === 'base64' ? Buffer.from(attachments[i]!.body, 'base64').toString() : attachments[i]!.body) as Array<Record<string, unknown>>;
@@ -60,6 +60,16 @@ afterEach(() => void resetGlobalRegistry());
 const ONE = (steps: string) => `Feature: F\n  Scenario: s\n${steps.split('\n').map((s) => `    ${s}\n`).join('')}`;
 
 describe('@bddr/axios', () => {
+  it('projects: use.axios headers per project; project params reach the client (token)', async () => {
+    const { result } = await run({ baseURL: base }, ONE('Given I get "/ok"'), {}, [
+      { name: 'eu', use: { axios: { headers: { 'x-region': 'eu' } } } },
+      { name: 'us', params: { token: 'us-token' }, use: { axios: { headers: { 'x-region': 'us' } } } },
+    ]);
+    assert.equal(result.success, true);
+    assert.deepEqual(seen.map((r) => r.headers['x-region']).sort(), ['eu', 'us']);
+    assert.equal(seen.find((r) => r.headers['x-region'] === 'us')!.headers['authorization'], 'Bearer us-token');
+  });
+
   it('api uses baseURL; an HTTP error status does not throw', async () => {
     const { result } = await run({ baseURL: base }, ONE('Given I get "/missing"\nThen the status is 404'));
     assert.equal(result.success, true);

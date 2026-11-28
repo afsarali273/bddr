@@ -42,6 +42,7 @@ import {
   type ParsedSpec,
   type Plan,
   type PlanNode,
+  projectScenarioId,
   type RuleRef,
   type RunSummary,
   type ScenarioInstance,
@@ -61,6 +62,7 @@ import { abortError, abortableSleep, PendingSignal, SkipSignal, TimeoutError, wi
 import type {
   CurrentStepInfo,
   FeatureContext,
+  ProjectInfo,
   GroupContext,
   HookDefinition,
   RunContext,
@@ -144,6 +146,20 @@ interface OpenScope {
   fixtures?: FixtureCache;
 }
 
+/** Per project (key '' = no project): params, `ctx.project` and the worker fixtures of this process. */
+interface ProjectState {
+  params: Readonly<Record<string, string>>;
+  info?: ProjectInfo;
+  workerFixtures: FixtureCache;
+  host: FixtureHost;
+  workerCtx?: RunContext;
+}
+
+/** Feature scope key: a feature runs once per project. */
+function featureKey(s: ScenarioInstance): string {
+  return s.project ? `${s.uri}@${s.project}` : s.uri;
+}
+
 export class Executor implements WorkerExecutor {
   private readonly summary = emptySummary();
   private readonly statuses = new Map<string, Status>();
@@ -163,10 +179,8 @@ export class Executor implements WorkerExecutor {
   private readonly groupAttempts = new Map<string, number>();
   // populated per run
   private runScope = new Scope('run');
-  /** Worker-scoped fixtures of this process. */
-  private readonly workerFixtures = new FixtureCache('worker');
-  private workerFixtureCtx: RunContext | undefined;
-  private readonly fixtureHost: FixtureHost;
+  /** Worker-scoped fixtures of this process, per project ('' = no project). */
+  private readonly projectStates = new Map<string, ProjectState>();
   private plan!: Plan;
   private readonly features = new Map<string, OpenScope>();
   private readonly rules = new Map<string, OpenScope>();
@@ -183,11 +197,37 @@ export class Executor implements WorkerExecutor {
   constructor(private readonly opts: ExecuteOptions) {
     this.params = Object.freeze({ ...(opts.params ?? {}) });
     this.signal = opts.signal ?? new AbortController().signal;
-    this.fixtureHost = {
-      definitions: opts.registry.fixtureDefinitions,
-      worker: this.workerFixtures,
-      workerContext: () => (this.workerFixtureCtx ??= this.makeRunContext(this.runScope, {})),
+  }
+
+  /** Params, `ctx.project` and worker fixtures for a project (created on first use). */
+  private projectState(name?: string): ProjectState {
+    const key = name ?? '';
+    const hit = this.projectStates.get(key);
+    if (hit) return hit;
+    const p = name ? this.plan?.projects?.find((x) => x.name === name) : undefined;
+    const workerFixtures = new FixtureCache('worker');
+    const state = {
+      params: Object.freeze({ ...this.params, ...(p?.params ?? {}) }),
+      ...(name ? { info: Object.freeze({ name, use: Object.freeze({ ...(p?.use ?? {}) }) }) } : {}),
+      workerFixtures,
+    } as ProjectState;
+    state.host = {
+      definitions: this.opts.registry.fixtureDefinitions,
+      worker: workerFixtures,
+      workerContext: () => (state.workerCtx ??= this.makeRunContext(this.runScope, {}, this.signal, name)),
     };
+    this.projectStates.set(key, state);
+    return state;
+  }
+
+  /** Groups: the name hooks and `ctx.groups` use (`checkout` for `checkout@firefox`). */
+  private groupBase(name: string): string {
+    return this.plan.groups.get(name)?.baseName ?? name;
+  }
+
+  private groupProject(name: string): { project?: string } {
+    const p = this.plan.groups.get(name)?.project;
+    return p ? { project: p } : {};
   }
 
   async execute(scenarios: readonly ScenarioInstance[]): Promise<ExecuteResult> {
@@ -227,14 +267,17 @@ export class Executor implements WorkerExecutor {
         ...(g.timeoutMs !== undefined ? { timeoutMs: g.timeoutMs } : {}),
         dependsOn: g.dependsOn,
         members: g.members,
+        ...(g.baseName ? { baseName: g.baseName } : {}),
+        ...(g.project ? { project: g.project } : {}),
       })),
       scenarios: plan.nodes.map((n) => plannedScenario(n)),
+      ...(plan.projects ? { projects: plan.projects.map((p) => p.name) } : {}),
     });
 
     // reference counts for lazily opened scopes
     for (const n of plan.nodes) {
       const s = n.scenario;
-      inc(this.remaining.features, s.uri);
+      inc(this.remaining.features, featureKey(s));
       if (s.rule) inc(this.remaining.rules, ruleKey(s));
       for (const g of this.realGroups(n)) inc(this.remaining.groups, g);
     }
@@ -376,7 +419,7 @@ export class Executor implements WorkerExecutor {
         const og = this.openGroup(g, signal);
         const fatal = await og.opened;
         if (fatal) return this.skipScenario(s, fatal, workerId);
-        groupStores[g] = og.scope.store;
+        groupStores[this.groupBase(g)] = og.scope.store;
       }
       const of = this.openFeature(s, signal);
       const ffatal = await of.opened;
@@ -421,7 +464,7 @@ export class Executor implements WorkerExecutor {
     if (this.opts.pool) return this.releaseRemote(node);
     const s = node.scenario;
     if (s.rule && dec(this.remaining.rules, ruleKey(s)) === 0) await this.closeRule(s);
-    if (dec(this.remaining.features, s.uri) === 0) await this.closeFeature(s.feature);
+    if (dec(this.remaining.features, featureKey(s)) === 0) await this.closeFeature(s);
     for (const g of this.realGroups(node)) if (dec(this.remaining.groups, g) === 0) await this.closeGroup(g);
   }
 
@@ -433,19 +476,21 @@ export class Executor implements WorkerExecutor {
   // ---------------------------------------------------------------- lazily opened scopes
 
   private openFeature(s: ScenarioInstance, signal: AbortSignal = this.signal): OpenScope {
-    let f = this.features.get(s.uri);
+    const key = featureKey(s);
+    let f = this.features.get(key);
     if (f) return f;
     const scope = new Scope('feature');
-    const fixtureCtx = this.makeFeatureContext(this.runScope, scope, s.feature, undefined, {}, this.signal);
+    const host = this.projectState(s.project).host;
+    const fixtureCtx = this.makeFeatureContext(this.runScope, scope, s.feature, undefined, {}, this.signal, s.project);
     const fixtures = new FixtureCache('feature', fixtureCtx);
-    installFixtures(fixtureCtx, this.fixtureHost, undefined, fixtures);
+    installFixtures(fixtureCtx, host, undefined, fixtures);
     const entry: OpenScope = { scope, remaining: 0, hookFailed: false, members: [], opened: Promise.resolve(undefined), fixtures };
-    this.features.set(s.uri, entry);
+    this.features.set(key, entry);
     entry.opened = (async () => {
-      if (!this.opts.remoteWorker) this.opts.bus.emit({ type: 'featureStarted', uri: s.uri, name: s.feature.name });
+      if (!this.opts.remoteWorker) this.opts.bus.emit({ type: 'featureStarted', uri: s.uri, name: s.feature.name, ...(s.project ? { project: s.project } : {}) });
       if (this.opts.dryRun) return undefined;
-      const ctx = this.makeFeatureContext(this.runScope, scope, s.feature, undefined, {}, signal);
-      installFixtures(ctx, this.fixtureHost, undefined, fixtures);
+      const ctx = this.makeFeatureContext(this.runScope, scope, s.feature, undefined, {}, signal, s.project);
+      installFixtures(ctx, host, undefined, fixtures);
       const before = await this.runHooks('feature', 'before', ctx, tagFilter(s.feature.tags.map((t) => t.name)), { uri: s.uri });
       if (before.status === 'failed') {
         entry.hookFailed = true;
@@ -456,13 +501,15 @@ export class Executor implements WorkerExecutor {
     return entry;
   }
 
-  private async closeFeature(feature: FeatureInfo): Promise<void> {
-    const f = this.features.get(feature.uri);
+  private async closeFeature(s: ScenarioInstance): Promise<void> {
+    const feature = s.feature;
+    const key = featureKey(s);
+    const f = this.features.get(key);
     if (!f) return; // never opened (all its scenarios were skipped before starting)
     await f.opened;
     if (!this.opts.dryRun) {
-      const ctx = this.makeFeatureContext(this.runScope, f.scope, feature, undefined, {});
-      if (f.fixtures) installFixtures(ctx, this.fixtureHost, undefined, f.fixtures);
+      const ctx = this.makeFeatureContext(this.runScope, f.scope, feature, undefined, {}, this.signal, s.project);
+      if (f.fixtures) installFixtures(ctx, this.projectState(s.project).host, undefined, f.fixtures);
       const after = await this.runHooks('feature', 'after', ctx, tagFilter(feature.tags.map((t) => t.name)), { uri: feature.uri });
       if (after.status === 'failed') f.hookFailed = true;
       const cleanupErrors = await f.scope.close();
@@ -478,12 +525,13 @@ export class Executor implements WorkerExecutor {
     }
     if (f.hookFailed) this.runFailed = true;
     if (this.opts.remoteWorker) return;
-    const members = this.plan.nodes.filter((n) => n.scenario.uri === feature.uri).map((n) => this.statuses.get(n.id) ?? 'skipped');
+    const members = this.plan.nodes.filter((n) => featureKey(n.scenario) === key).map((n) => this.statuses.get(n.id) ?? 'skipped');
     this.opts.bus.emit({
       type: 'featureFinished',
       uri: feature.uri,
       name: feature.name,
       status: f.hookFailed ? 'failed' : worstStatus(members),
+      ...(s.project ? { project: s.project } : {}),
     });
   }
 
@@ -495,7 +543,7 @@ export class Executor implements WorkerExecutor {
     this.rules.set(key, entry);
     entry.opened = (async () => {
       if (this.opts.dryRun) return undefined;
-      const ctx = this.makeFeatureContext(this.runScope, featureScope, s.feature, s.rule, {}, signal);
+      const ctx = this.makeFeatureContext(this.runScope, featureScope, s.feature, s.rule, {}, signal, s.project);
       const before = await this.runHooks('rule', 'before', ctx, tagFilter(ruleTags(s.rule!)), { uri: s.uri });
       if (before.status === 'failed') {
         entry.hookFailed = true;
@@ -512,7 +560,7 @@ export class Executor implements WorkerExecutor {
     if (!r) return;
     await r.opened;
     if (this.opts.dryRun) return; // AfterRule runs even when BeforeRule failed
-    const ctx = this.makeFeatureContext(this.runScope, r.scope, s.feature, s.rule, {});
+    const ctx = this.makeFeatureContext(this.runScope, r.scope, s.feature, s.rule, {}, this.signal, s.project);
     const after = await this.runHooks('rule', 'after', ctx, tagFilter(ruleTags(s.rule!)), { uri: s.uri });
     if (after.status === 'failed') this.runFailed = true;
   }
@@ -524,10 +572,10 @@ export class Executor implements WorkerExecutor {
     const entry: OpenScope = { scope, remaining: 0, hookFailed: false, members: [], opened: Promise.resolve(undefined) };
     this.groups.set(name, entry);
     entry.opened = (async () => {
-      if (!this.opts.remoteWorker) this.opts.bus.emit({ type: 'groupStarted', group: name, ...this.groupAttempt(name) });
+      if (!this.opts.remoteWorker) this.opts.bus.emit({ type: 'groupStarted', group: name, ...this.groupAttempt(name), ...this.groupProject(name) });
       if (this.opts.dryRun) return undefined;
       const ctx = this.makeGroupContext(scope, name, signal);
-      const before = await this.runHooks('group', 'before', ctx, groupFilter(name), {});
+      const before = await this.runHooks('group', 'before', ctx, groupFilter(this.groupBase(name)), {});
       if (before.status === 'failed') {
         entry.hookFailed = true;
         return `BeforeGroup hook "${before.hookName}" failed (group ${name})`;
@@ -542,7 +590,7 @@ export class Executor implements WorkerExecutor {
     if (!g) return;
     await g.opened;
     if (!this.opts.dryRun) {
-      const after = await this.runHooks('group', 'after', this.makeGroupContext(g.scope, name), groupFilter(name), {});
+      const after = await this.runHooks('group', 'after', this.makeGroupContext(g.scope, name), groupFilter(this.groupBase(name)), {});
       if (after.status === 'failed') g.hookFailed = true;
       const cleanupErrors = await g.scope.close();
       if (cleanupErrors.length) {
@@ -553,7 +601,7 @@ export class Executor implements WorkerExecutor {
     if (g.hookFailed) this.runFailed = true;
     if (this.opts.remoteWorker) return;
     const members = (this.plan.groups.get(name)?.members ?? []).map((id) => this.statuses.get(id) ?? 'skipped');
-    this.opts.bus.emit({ type: 'groupFinished', group: name, status: g.hookFailed ? 'failed' : worstStatus(members), ...this.groupAttempt(name) });
+    this.opts.bus.emit({ type: 'groupFinished', group: name, status: g.hookFailed ? 'failed' : worstStatus(members), ...this.groupAttempt(name), ...this.groupProject(name) });
   }
 
   private groupAttempt(name: string): { attempt?: number } {
@@ -604,15 +652,15 @@ export class Executor implements WorkerExecutor {
       for (const g of this.realGroups(node)) {
         if (!this.groups.has(g)) {
           this.groups.set(g, marker());
-          this.opts.bus.emit({ type: 'groupStarted', group: g, ...this.groupAttempt(g) });
+          this.opts.bus.emit({ type: 'groupStarted', group: g, ...this.groupAttempt(g), ...this.groupProject(g) });
         }
         this.touch(`group:${g}`, workerId);
       }
-      if (!this.features.has(s.uri)) {
-        this.features.set(s.uri, marker());
-        this.opts.bus.emit({ type: 'featureStarted', uri: s.uri, name: s.feature.name });
+      if (!this.features.has(featureKey(s))) {
+        this.features.set(featureKey(s), marker());
+        this.opts.bus.emit({ type: 'featureStarted', uri: s.uri, name: s.feature.name, ...(s.project ? { project: s.project } : {}) });
       }
-      this.touch(`feature:${s.uri}`, workerId);
+      this.touch(`feature:${featureKey(s)}`, workerId);
       if (s.rule) this.touch(`rule:${ruleKey(s)}`, workerId);
       const groupAttempts: Record<string, number> = {};
       for (const g of node.groups) {
@@ -684,7 +732,7 @@ export class Executor implements WorkerExecutor {
     const s = node.scenario;
     const refs: ScopeRef[] = [];
     if (s.rule && dec(this.remaining.rules, ruleKey(s)) === 0) refs.push({ kind: 'rule', key: ruleKey(s), scenarioId: s.id });
-    if (dec(this.remaining.features, s.uri) === 0) refs.push({ kind: 'feature', key: s.uri, scenarioId: s.id });
+    if (dec(this.remaining.features, featureKey(s)) === 0) refs.push({ kind: 'feature', key: featureKey(s), scenarioId: s.id });
     for (const g of this.realGroups(node)) if (dec(this.remaining.groups, g) === 0) refs.push({ kind: 'group', key: g });
     if (!refs.length) return;
     const workers = new Set<string>();
@@ -698,19 +746,26 @@ export class Executor implements WorkerExecutor {
     for (const r of refs) {
       const failed = closed.failed.includes(r.key);
       if (r.kind === 'feature' && this.features.has(r.key)) {
-        const members = this.plan.nodes.filter((n) => n.scenario.uri === r.key).map((n) => this.statuses.get(n.id) ?? 'skipped');
-        this.opts.bus.emit({ type: 'featureFinished', uri: r.key, name: s.feature.name, status: failed ? 'failed' : worstStatus(members) });
+        const members = this.plan.nodes.filter((n) => featureKey(n.scenario) === r.key).map((n) => this.statuses.get(n.id) ?? 'skipped');
+        this.opts.bus.emit({
+          type: 'featureFinished',
+          uri: s.uri,
+          name: s.feature.name,
+          status: failed ? 'failed' : worstStatus(members),
+          ...(s.project ? { project: s.project } : {}),
+        });
       }
       if (r.kind === 'group' && this.groups.has(r.key)) {
         const members = (this.plan.groups.get(r.key)?.members ?? []).map((id) => this.statuses.get(id) ?? 'skipped');
-        this.opts.bus.emit({ type: 'groupFinished', group: r.key, status: failed ? 'failed' : worstStatus(members), ...this.groupAttempt(r.key) });
+        this.opts.bus.emit({ type: 'groupFinished', group: r.key, status: failed ? 'failed' : worstStatus(members), ...this.groupAttempt(r.key), ...this.groupProject(r.key) });
       }
     }
   }
 
   /** Tear down worker fixtures (after AfterWorker hooks). Returns the first error, reported like a hook failure. */
   private async closeWorkerFixtures(): Promise<unknown> {
-    const errors = await this.workerFixtures.close();
+    const errors: unknown[] = [];
+    for (const st of [...this.projectStates.values()].reverse()) errors.push(...(await st.workerFixtures.close()));
     if (errors.length) this.emitHookLikeError('worker', 'after', 'worker fixture teardown', errors[0], {});
     return errors[0];
   }
@@ -788,7 +843,7 @@ export class Executor implements WorkerExecutor {
       } else {
         const f = this.features.get(ref.key);
         if (!f) continue;
-        await this.closeFeature(s.feature);
+        await this.closeFeature(s);
         if (f.hookFailed) failed.push(ref.key);
         this.features.delete(ref.key);
       }
@@ -802,9 +857,9 @@ export class Executor implements WorkerExecutor {
       const id = this.plan.nodes.find((n) => n.scenario.rule && ruleKey(n.scenario) === key)?.id;
       await this.closeScopes([{ kind: 'rule', key, ...(id ? { scenarioId: id } : {}) }]);
     }
-    for (const uri of [...this.features.keys()]) {
-      const id = this.plan.nodes.find((n) => n.scenario.uri === uri)?.id;
-      await this.closeScopes([{ kind: 'feature', key: uri, ...(id ? { scenarioId: id } : {}) }]);
+    for (const key of [...this.features.keys()]) {
+      const id = this.plan.nodes.find((n) => featureKey(n.scenario) === key)?.id;
+      await this.closeScopes([{ kind: 'feature', key, ...(id ? { scenarioId: id } : {}) }]);
     }
     for (const g of [...this.groups.keys()]) await this.closeScopes([{ kind: 'group', key: g }]);
     const runCtx = this.makeRunContext(this.runScope, {});
@@ -848,7 +903,7 @@ export class Executor implements WorkerExecutor {
 
     const ctx = this.makeStepContext(runScope, featureScope, scope, scenario, attempt, ids, groupStores, signal);
     const fixtures = new FixtureCache('scenario');
-    installFixtures(ctx, this.fixtureHost, fixtures, this.features.get(scenario.uri)?.fixtures);
+    installFixtures(ctx, this.projectState(scenario.project).host, fixtures, this.features.get(featureKey(scenario))?.fixtures);
     if (node?.serial) ctx.scenario.serial = node.serial;
     const statuses: Status[] = [];
     let error: unknown;
@@ -978,7 +1033,7 @@ export class Executor implements WorkerExecutor {
       if (this.statuses.get(id) !== 'passed') this.failedBefore.add(id);
       this.statuses.delete(id);
       const s = n.scenario;
-      if (inc(this.remaining.features, s.uri) === 1) this.features.delete(s.uri);
+      if (inc(this.remaining.features, featureKey(s)) === 1) this.features.delete(featureKey(s));
       if (s.rule && inc(this.remaining.rules, ruleKey(s)) === 1) this.rules.delete(ruleKey(s));
       for (const gg of this.realGroups(n)) if (inc(this.remaining.groups, gg) === 1) this.groups.delete(gg);
     }
@@ -1375,11 +1430,13 @@ export class Executor implements WorkerExecutor {
     return this.idsByCtx.get(ctx) ?? {};
   }
 
-  private makeRunContext(scope: Scope, ids: Emitters, signal: AbortSignal = this.signal): RunContext {
+  private makeRunContext(scope: Scope, ids: Emitters, signal: AbortSignal = this.signal, project?: string): RunContext {
     const bus = this.opts.bus;
+    const st = this.projectState(project);
     const base: RunContextBase = {
       run: scope.store,
-      params: this.params,
+      params: st.params,
+      ...(st.info ? { project: st.info } : {}),
       signal,
       log: createLogger((level, message, data, attachment) => {
         const cur = this.currentIds(ctx);
@@ -1412,7 +1469,7 @@ export class Executor implements WorkerExecutor {
     };
     // Fixture getters (ctx.page ...) are added by installFixtures.
     const ctx = base as RunContext;
-    installFixtures(ctx, this.fixtureHost);
+    installFixtures(ctx, st.host);
     this.idsByCtx.set(ctx, ids);
     return ctx;
   }
@@ -1424,8 +1481,9 @@ export class Executor implements WorkerExecutor {
     rule: RuleRef | undefined,
     ids: Emitters,
     signal: AbortSignal = this.signal,
+    project?: string,
   ): FeatureContext {
-    const base = this.makeRunContext(runScope, ids, signal);
+    const base = this.makeRunContext(runScope, ids, signal, project);
     const ctx: FeatureContext = Object.assign(base, {
       feature: featureScope.store,
       featureInfo: feature,
@@ -1437,10 +1495,10 @@ export class Executor implements WorkerExecutor {
   }
 
   private makeGroupContext(scope: Scope, name: string, signal: AbortSignal = this.signal): GroupContext {
-    const base = this.makeRunContext(this.runScope, {}, signal);
+    const base = this.makeRunContext(this.runScope, {}, signal, this.plan.groups.get(name)?.project);
     const ctx: GroupContext = Object.assign(base, {
       group: scope.store,
-      groupName: name,
+      groupName: this.groupBase(name),
       defer: (fn: () => unknown) => scope.defer(fn),
     });
     return ctx;
@@ -1456,10 +1514,11 @@ export class Executor implements WorkerExecutor {
     groupStores: Record<string, Store> = {},
     signal: AbortSignal = this.signal,
   ): StepContext {
-    const base = this.makeFeatureContext(runScope, featureScope, s.feature, s.rule, ids, signal);
+    const base = this.makeFeatureContext(runScope, featureScope, s.feature, s.rule, ids, signal, s.project);
     const ctx: StepContext = Object.assign(base, {
       scenario: {
         id: s.id,
+        ...(s.project ? { project: s.project, baseId: s.baseId ?? s.id } : {}),
         name: s.name,
         uri: s.uri,
         line: s.line,
@@ -1484,7 +1543,9 @@ export class Executor implements WorkerExecutor {
         bucket[key] = copy;
         this.exportsById.set(s.id, bucket);
       },
-      from: (id: string) => {
+      from: (ref: string) => {
+        // Projects: a plain id means the copy in this scenario's own project.
+        const id = s.project && !this.plan.byId.has(ref) && this.plan.byId.has(projectScenarioId(ref, s.project)) ? projectScenarioId(ref, s.project) : ref;
         if (!this.statuses.has(id)) {
           const known = this.plan.byId.has(id);
           throw new Error(
@@ -1625,7 +1686,7 @@ function dec(m: Map<string, number>, k: string): number {
 }
 
 function ruleKey(s: ScenarioInstance): string {
-  return `${s.uri}#${s.rule?.id ?? ''}`;
+  return `${featureKey(s)}#${s.rule?.id ?? ''}`;
 }
 
 /** Group hooks: no `tags` = every group; otherwise the expression sees `@group:<name>` and `@<name>`. */
@@ -1669,6 +1730,7 @@ function plannedScenario(n: PlanNode) {
     priority: n.priority,
     exclusive: n.exclusive,
     ...(n.pulledInBy ? { pulledInBy: n.pulledInBy } : {}),
+    ...(s.project ? { project: s.project, baseId: s.baseId ?? s.id } : {}),
   };
 }
 

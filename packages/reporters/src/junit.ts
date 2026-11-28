@@ -60,16 +60,21 @@ export function render(
   hookFailures: HookFinished[] = [],
 ): string {
   const byFeature = new Map<string, PlannedScenario[]>();
+  // one testsuite per feature, and per project when the run has projects
   for (const s of plan) {
-    const list = byFeature.get(s.uri) ?? [];
+    const key = s.project ? `${s.uri}@${s.project}` : s.uri;
+    const list = byFeature.get(key) ?? [];
     list.push(s);
-    byFeature.set(s.uri, list);
+    byFeature.set(key, list);
   }
   let tests = 0;
   let failures = 0;
   let skipped = 0;
   const suites: string[] = [];
-  for (const [uri, scenarios] of byFeature) {
+  for (const scenarios of byFeature.values()) {
+    const uri = scenarios[0]!.uri;
+    const project = scenarios[0]!.project;
+    const suiteName = `${scenarios[0]!.featureName}${project ? ` [${project}]` : ''}`;
     let sFail = 0;
     let sSkip = 0;
     let sTime = 0;
@@ -117,13 +122,13 @@ export function render(
         if (out.length) body += `  <system-out>${cdata(out.join('\n'))}</system-out>\n    `;
         if (err.length) body += `  <system-err>${cdata(err.join('\n'))}</system-err>\n    `;
       }
-      return `    <testcase name="${esc(s.name)}" classname="${esc(s.featureName)}" file="${esc(uri)}" line="${s.line}" time="${time.toFixed(3)}">${body}</testcase>`;
+      return `    <testcase name="${esc(s.name)}" classname="${esc(suiteName)}" file="${esc(uri)}" line="${s.line}" time="${time.toFixed(3)}">${body}</testcase>`;
     });
     tests += scenarios.length;
     failures += sFail;
     skipped += sSkip;
     suites.push(
-      `  <testsuite name="${esc(scenarios[0]!.featureName)}" file="${esc(uri)}" tests="${scenarios.length}" failures="${sFail}" skipped="${sSkip}" errors="0" time="${sTime.toFixed(3)}">\n${cases.join('\n')}\n  </testsuite>`,
+      `  <testsuite name="${esc(suiteName)}" file="${esc(uri)}" tests="${scenarios.length}" failures="${sFail}" skipped="${sSkip}" errors="0" time="${sTime.toFixed(3)}">\n${cases.join('\n')}\n  </testsuite>`,
     );
   }
   // Failed run / worker / group / feature hooks belong to no scenario; report each as an errored testcase so CI goes red.

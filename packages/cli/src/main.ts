@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BDDR_VERSION, explainNode, parseSpecFile, planToJSON, renderPlanMermaid, renderPlanText, selectScenarios } from '@bddr/core';
-import { DEFAULTS, loadConfig, UsageError } from './config.js';
+import { applySetOverrides, DEFAULTS, loadConfig, UsageError } from './config.js';
 import { watchLoop } from './watch.js';
 import { buildLivingDocs, discoverSpecs, historyReport, loadSupportCode, makeDataLoader, prepareRun, registerTypeScriptLoader, reportFromEvents, runBddr } from './run.js';
 import { formatValidation, validateProject } from './validate.js';
@@ -42,7 +42,11 @@ Options:
       --pool <kind>       inline (default: one process) | process (one Node process per worker)
   -s, --set <path=value>  Override any config value (repeatable), e.g. --set groups.checkout.mode=serial
       --log-level <level> Console logs: debug | info (default) | warn | error | silent
-      --no-deps           Do not pull in dependencies of selected scenarios
+      --no-deps           Do not pull in dependencies of selected scenarios (or projects)
+      --project <name>    Run only this project (config projects; repeatable; globs like 'pw-*'). Projects it
+                          depends on are pulled in unless --no-deps. Works with run, list, plan, validate
+      --matrix <k=a,b>    Build projects from params instead of config projects (repeatable; cross product):
+                          --matrix browser=chromium,firefox  ->  projects chromium, firefox with ctx.params.browser
   -r, --retry <n>         Retry failed scenarios up to n times (config retry.scenario; @retry:N per scenario)
       --worker-crash-retry <n> Retry on a fresh process after a worker crash
       --fail-on-flaky     Fail the run when a scenario passed only after a retry
@@ -98,6 +102,8 @@ export async function main(argv: string[]): Promise<number> {
         'rerun-failed': { type: 'string' },
         'fail-on-warnings': { type: 'boolean' },
         json: { type: 'boolean' },
+        project: { type: 'string', multiple: true },
+        matrix: { type: 'string', multiple: true },
         top: { type: 'string' },
         'log-level': { type: 'string' },
         'plan-format': { type: 'string' },
@@ -143,7 +149,13 @@ export async function main(argv: string[]): Promise<number> {
       process.stdout.write(values.json ? `${JSON.stringify(catalogue, null, 2)}\n` : formatStepCatalogue(catalogue));
       return 0;
     }
-    if (command === 'list') return await list(paths, values.config, values.profile, values.tags, values.name);
+    if (command === 'list') {
+      return await list(paths, values.config, values.profile, values.tags, values.name, {
+        ...(values.project ? { projects: values.project } : {}),
+        ...(values.matrix ? { matrix: values.matrix } : {}),
+        ...(values.set ? { sets: values.set } : {}),
+      });
+    }
     if (command === 'snippets') return await snippets(paths, values.config, values.profile, values.tags, values.name);
     if (command === 'docs') {
       const r = await buildLivingDocs({
@@ -188,6 +200,9 @@ export async function main(argv: string[]): Promise<number> {
     const common = {
       ...(values.set ? { sets: values.set } : {}),
       ...(logLevel ? { logLevel: logLevel as 'debug' } : {}),
+      ...(values.project ? { projects: values.project } : {}),
+      ...(values.matrix ? { matrix: values.matrix } : {}),
+      ...(Object.keys(params).length ? { params } : {}),
     };
     const pool = values.pool;
     if (pool !== undefined && pool !== 'inline' && pool !== 'process') throw new UsageError(`--pool must be inline or process (got "${pool}")`);
@@ -285,11 +300,36 @@ export async function main(argv: string[]): Promise<number> {
   }
 }
 
-async function list(paths: string[], config?: string, profile?: string, tags?: string, name?: string): Promise<number> {
+async function list(
+  paths: string[],
+  config?: string,
+  profile?: string,
+  tags?: string,
+  name?: string,
+  projectArgs: { projects?: string[]; matrix?: string[]; sets?: string[] } = {},
+): Promise<number> {
   const cwd = process.cwd();
   await registerTypeScriptLoader();
   const loaded = await loadConfig(config, cwd, profile);
-  const opts = loaded.options;
+  const opts = projectArgs.sets?.length ? applySetOverrides(loaded.options, projectArgs.sets) : loaded.options;
+  if (opts.projects?.length || projectArgs.matrix?.length) {
+    // one line per project copy (ids `<id>@<project>`)
+    const { plan } = await prepareRun({
+      ...(config ? { config } : {}),
+      ...(profile ? { profile } : {}),
+      ...(paths.length ? { paths } : {}),
+      ...(tags ? { tags } : {}),
+      ...(name ? { name } : {}),
+      ...projectArgs,
+      withDeps: false,
+      quiet: true,
+    });
+    for (const n of plan.nodes) {
+      const t = n.scenario.tags.map((x) => x.name).join(' ');
+      process.stdout.write(`${n.id}\t${n.scenario.uri}:${n.scenario.line}${t ? `\t${t}` : ''}\n`);
+    }
+    return plan.errors.length ? 2 : 0;
+  }
   const patterns = paths.length ? paths.map((p) => resolve(cwd, p)) : Array.isArray(opts.features) ? opts.features : [opts.features ?? DEFAULTS.features].flat();
   const { files, lines } = await discoverSpecs(loaded.rootDir, patterns);
   let errors = 0;

@@ -23,7 +23,7 @@
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import type { AxiosInstance, AxiosRequestConfig, AxiosResponse } from 'axios';
-import { defineFixture, definePlugin, type BddrPlugin, type RunContext } from '@bddr/runtime';
+import { defineFixture, definePlugin, projectOptions, type BddrPlugin, type ProjectInfo, type RunContext } from '@bddr/runtime';
 
 type AxiosModule = typeof import('axios').default;
 
@@ -88,8 +88,10 @@ async function loadProjectAxios(): Promise<AxiosModule> {
 export function createAxiosPlugin(load: () => Promise<AxiosModule> = loadProjectAxios): BddrPlugin<AxiosPluginOptions> {
   return definePlugin<AxiosPluginOptions>({
     name: 'axios',
-    setup(o = {}) {
-      const maxBody = o.maxBodyChars ?? 5000;
+    setup(pluginOptions = {}) {
+      // Projects: `projects[x].use.axios` is merged over these options for that project's clients.
+      const O = (ctx: { project?: ProjectInfo } | undefined): AxiosPluginOptions => projectOptions(ctx, 'axios', pluginOptions);
+      const maxBody = pluginOptions.maxBodyChars ?? 5000;
       const trim = (value: unknown): unknown => {
         if (value === undefined) return undefined;
         const text = typeof value === 'string' ? value : safeJson(value);
@@ -107,6 +109,7 @@ export function createAxiosPlugin(load: () => Promise<AxiosModule> = loadProject
 
       /** An axios instance that records its calls into `log`. */
       const make = (axios: AxiosModule, ctx: RunContext, log: ApiCall[], extra: AxiosRequestConfig = {}): AxiosInstance => {
+        const o = O(ctx);
         const token = ctx.params['token'] ?? o.auth?.bearer;
         const baseURL = ctx.params['baseURL'] ?? o.baseURL;
         const instance = axios.create({
@@ -156,7 +159,7 @@ export function createAxiosPlugin(load: () => Promise<AxiosModule> = loadProject
         {
           teardown: (instance, { status, ctx }) => {
             const log = calls.get(instance) ?? [];
-            if (log.length > 0 && keep(o.attach ?? 'only-on-failure', status)) ctx.attach(JSON.stringify(log, null, 2), 'application/json', 'api-calls.json');
+            if (log.length > 0 && keep(O(ctx).attach ?? 'only-on-failure', status)) ctx.attach(JSON.stringify(log, null, 2), 'application/json', 'api-calls.json');
           },
         },
       );

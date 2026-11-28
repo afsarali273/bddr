@@ -23,6 +23,7 @@ Every engine implements exactly these steps (see `ts/steps.ts` for the reference
 | `a skipping step` | skips the scenario with reason `"skipped on purpose"` |
 | `I record {string}` | appends the text to the run trace |
 | `I record the row value {string}` | appends `"<name>=<value>"` from the outline row |
+| `I record the param {string}` | appends `"<name>=<ctx.params value>"`, plus ` [<project>]` when the scenario runs in a project |
 | `the table has {int} rows` | asserts data-table body row count |
 | `the doc string says {string}` | asserts doc string content |
 | `a step that sleeps {int} ms` | waits |

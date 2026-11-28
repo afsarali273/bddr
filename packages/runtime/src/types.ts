@@ -20,6 +20,17 @@ export interface ScenarioInfo {
   attempt: number;
   /** Set when the scenario runs in file order within its feature (@serial Feature, featureMode) or rule (@serial Rule). */
   serial?: 'feature' | 'rule';
+  /** Projects: the project this copy runs in (`id` is `<baseId>@<project>`). */
+  project?: string;
+  /** Projects: the scenario's id without the project. Equals `id` when there are no projects. */
+  baseId?: string;
+}
+
+/** The project a context belongs to (config `projects`). Plugins read their settings with `projectOptions()`. */
+export interface ProjectInfo {
+  name: string;
+  /** Plugin settings, one key per plugin name. */
+  use: Readonly<Record<string, unknown>>;
 }
 
 export interface CurrentStepInfo {
@@ -46,8 +57,10 @@ export interface RunContext extends RunContextBase, Fixtures {}
 export interface RunContextBase {
   /** Run-scoped store, shared by everything in this process. */
   run: Store;
-  /** User data from config `params` and CLI `-D key=value`. */
+  /** User data from config `params`, the project's `params` and CLI `-D key=value` (that order; later wins). */
   params: Readonly<Record<string, string>>;
+  /** The project of the current scenario, feature, group or worker fixture; undefined when the run has no projects. */
+  project?: ProjectInfo;
   /** Aborted when the run, group or current scenario is cancelled. Pass to cancellable user APIs. */
   signal: AbortSignal;
   /** Levelled logger: ctx.log(msg) = info; ctx.log.debug/info/warn/error(msg, data?). */

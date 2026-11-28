@@ -114,6 +114,9 @@ export function passRateOf(statuses: Iterable<Status>): number | null {
   return ran ? passed / ran : null;
 }
 
+/** Scenario label in lists: the name, plus ` [project]` when the run has projects. */
+const label = (sc: { name: string; project?: string }) => (sc.project ? `${sc.name} [${sc.project}]` : sc.name);
+
 export function computeStats(i: StatsInput): Stats {
   const counts = zeroCounts();
   const durations: number[] = [];
@@ -138,7 +141,7 @@ export function computeStats(i: StatsInput): Stats {
     counts[status]++;
     if (status !== 'skipped') {
       durations.push(ms);
-      slowest.push({ id: sc.id, name: sc.name, ms, status });
+      slowest.push({ id: sc.id, name: label(sc), ms, status });
     }
     bump(rows.feature, sc.uri, sc.feature?.name ?? sc.featureName, sc.uri, status, ms);
     for (const t of sc.tags) bump(rows.tag, t, t, t, status, ms);
@@ -147,11 +150,11 @@ export function computeStats(i: StatsInput): Stats {
       const message = failureMessage(sc, status, i);
       const key = message.replace(/\d+(?:\.\d+)?/g, '#').slice(0, 160);
       const c = clusters.get(key) ?? { message, scenarios: [] };
-      c.scenarios.push({ id: sc.id, name: sc.name, status });
+      c.scenarios.push({ id: sc.id, name: label(sc), status });
       clusters.set(key, c);
     }
     const attempts = (i.retries.get(sc.id)?.length ?? 0) + 1;
-    if (attempts > 1 || r?.flaky) unstable.push({ id: sc.id, name: sc.name, attempts, flaky: !!r?.flaky });
+    if (attempts > 1 || r?.flaky) unstable.push({ id: sc.id, name: label(sc), attempts, flaky: !!r?.flaky });
   }
   durations.sort((a, b) => a - b);
   const executed = counts.passed + counts.failed + counts.pending + counts.undefined + counts.ambiguous;

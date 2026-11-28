@@ -1,6 +1,6 @@
 # bddr: status overview (done so far and what remains)
 
-_Last updated: 2026-11-23 (after the rename to bddr, the plugins, the Architecture page and the documentation site)._
+_Last updated: 2026-11-28 (projects; the bddr migrate codemod removed)._
 
 This is the one-page answer to "what does bddr do today, and what is left?". It is a summary: details live in
 [IMPLEMENTATION.md](IMPLEMENTATION.md) (how), [DECISIONS.md](DECISIONS.md) (why), [ROADMAP.md](ROADMAP.md) (task
@@ -28,7 +28,7 @@ replaceable adapters. TypeScript first, with Java and Python ports planned (same
 | 8 Python port | pytest-style runner over the same config, events and conformance suite | ⬜ Not started (planned) |
 | Parked | Code-linked Markdown specs; callable scenarios | ⏸ Owner decision: later |
 
-**Health:** `npm run verify` is green: 235 tests (unit, conformance, CLI end to end; the 236th, `watch.test.ts`, fails only in the sandbox on file cleanup, so run it on your machine), plus the offline example projects.
+**Health:** `npm run verify` is green: 487 tests (unit, conformance, CLI end to end), plus the offline example projects. Plugin suites: Playwright 18, Selenium 13, axios 10.
 The optional live `examples/playwright-showcase` project is independently green: 125 scenarios / 523 steps across 13
 feature files against The Internet, SauceDemo, TodoMVC, JSONPlaceholder, DummyJSON, Playwright documentation and HTTPBin
 (not part of root verify because it requires network access and a Chromium download). Six scenarios are deliberately
@@ -100,6 +100,15 @@ scope. Failure semantics (what is skipped and what still runs) are a documented 
   - BeforeAll's run store is copied to workers. Exports are synced between workers.
   - A crashed worker fails only its own scenario and its lane respawns; a worker that cannot start stops the run.
   - Each worker gets the `BDDR_WORKER_ID` and `BDDR_WORKER_INDEX` environment variables.
+
+### 2.7b Projects (several browsers, devices or environments in one run)
+- `projects: [{ name, tags?, features?, params?, use?, dependsOn? }]`: every selected scenario runs once per project
+  (id `<id>@<project>`). Dependencies, exports, groups, features and rules stay inside the project; locks and
+  `@exclusive` are global; worker fixtures (the browser) are per project. ADR-029, [design/projects.md](design/projects.md).
+- CLI: `--project <name|glob>` (pulls in `dependsOn` projects unless `--no-deps`), `--matrix key=a,b` (projects from
+  params), `--set projects.<name>.x=...`; params precedence config < project < `-D` (with a warning).
+- Plugins read `use.<plugin>` with `projectOptions()`: Playwright, Selenium and axios do. Reports: project badge,
+  filter and card (HTML), a JUnit suite per feature and project, `[project]` in the console.
 
 ### 2.8 Step-level repeat and retry (inline trailing tags)
 - `@repeat:N` (bulk data, e.g. create 100 users, with `{{i}}`/`{{n}}` placeholders), `@retry:N` (until it passes),

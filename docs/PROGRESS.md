@@ -439,3 +439,25 @@ Worked directly in the user's folder via device shell.
 - Still showing "bddx" on screen (pixels, not text — can't fix from the sandbox, no root to install headless Chromium's
   missing shared libs): `first-run-terminal.png`, `debug-prompt.png`, `first-project-report.png`, `data-driven-report.png`.
   Retake with `npx bddr run` / `npx bddr run --debug` on the Mac.
+
+### 2026-11-28: projects (one run, several configurations)
+- Design and decision: `docs/design/projects.md`, ADR-029. The core owns projects and never reads browser settings;
+  plugins read `use.<plugin name>` through the new `projectOptions()` helper in `@bddr/runtime`.
+- Core: `ProjectSpec`/`PlanProject` types, `buildPlan` copies scenarios per project (`buildProjectsPlan` in
+  `core/src/plan/planner.ts`), `projectScenarioId`/`splitProjectId`/`isValidProjectName`, plan text/mermaid/JSON and
+  `--explain` show projects. Events: optional `project` fields and `planReady.projects` (additive, schema v1).
+- Runtime: per-project feature/rule scopes, group hooks by base name, per-project params, `ctx.project`,
+  `ctx.scenario.project/baseId`, worker fixtures per project, `ctx.from` resolves in the caller's project.
+- CLI: `projects` config option, `--project` (names/globs, dependency projects pulled in), `--matrix`, `--set
+  projects.<name>.x`, `-D` override warning, `--rerun-failed`/`--shard` on copy ids, `list` per copy, validate reports
+  project config errors, warning for `use` keys that match no plugin (`cli/src/projects.ts`).
+- Reports: console `[project]`, JUnit suite per feature and project, HTML Projects card + selector + badges, stats lists
+  show the project.
+- Plugins: Playwright, Selenium and axios merge `use.<name>` per project (one browser per project per worker).
+- Tests: core 14, runtime 5, CLI end to end 7 (fixture `projects-project`, inline and process pools), conformance
+  `projects.feature` (new vocabulary step `I record the param {string}`), plugin tests +1 each. 487 tests, verify green.
+- Docs site: new page Projects (Orchestration), CLI and config reference rows, sections on the Playwright, Selenium and
+  axios pages.
+- Not done: per-project workers/retry/timeouts, teardown projects, project separation in Cucumber Messages and living
+  docs; the showcases do not use projects yet.
+

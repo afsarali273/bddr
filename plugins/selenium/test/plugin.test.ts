@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { afterEach, describe, it } from 'node:test';
-import { EventBus, buildPlan, parseSpec, type BddrEvent } from '@bddr/core';
+import { EventBus, buildPlan, parseSpec, type BddrEvent, type ProjectSpec } from '@bddr/core';
 import { Executor, Given, getGlobalRegistry, resetGlobalRegistry } from '@bddr/runtime';
 import { createSeleniumPlugin, type SeleniumPluginOptions } from '../src/index.js';
 
@@ -51,7 +51,7 @@ function fakeSelenium() {
   return { calls, load: async () => ({ Builder }) as never };
 }
 
-async function run(options: SeleniumPluginOptions, src: string, params: Record<string, string> = {}, workers = 1) {
+async function run(options: SeleniumPluginOptions, src: string, params: Record<string, string> = {}, workers = 1, projects?: ProjectSpec[]) {
   resetGlobalRegistry();
   const fake = fakeSelenium();
   await createSeleniumPlugin(fake.load).setup(options);
@@ -68,7 +68,7 @@ async function run(options: SeleniumPluginOptions, src: string, params: Record<s
   Given('no browser at all', () => {});
   const scenarios = parseSpec(src, 'sel.feature').scenarios;
   const bus = new EventBus({ keepHistory: true });
-  const result = await new Executor({ registry: getGlobalRegistry(), bus, plan: buildPlan(scenarios, scenarios, { workers }), params }).execute(scenarios);
+  const result = await new Executor({ registry: getGlobalRegistry(), bus, plan: buildPlan(scenarios, scenarios, { workers, ...(projects ? { projects } : {}) }), params }).execute(scenarios);
   const attachments = bus.history!.filter((e): e is Extract<BddrEvent, { type: 'attachment' }> => e.type === 'attachment');
   const errors = bus.history!.flatMap((e) => (e.type === 'stepFinished' && e.error ? [e.error.message] : []));
   return { ...fake, result, attachments, errors };
@@ -79,6 +79,17 @@ afterEach(() => void resetGlobalRegistry());
 const TWO = 'Feature: F\n  Scenario: one\n    Given I open "/a"\n  Scenario: two\n    Given I open "/b"\n';
 
 describe('@bddr/selenium', () => {
+  it('projects: use.selenium per project (browser, server), merged over the plugin options', async () => {
+    const { calls, result } = await run({ baseURL: 'https://shop.test', server: 'http://grid:4444' }, 'Feature: F\n  Scenario: one\n    Given I open "/a"\n', {}, 1, [
+      { name: 'chrome', use: { selenium: { browser: 'chrome' } } },
+      { name: 'ff', use: { selenium: { browser: 'firefox', headless: false, baseURL: 'https://de.shop.test' } } },
+    ]);
+    assert.equal(result.success, true);
+    assert.ok(calls.includes('start 1 chrome args=--headless=new server=http://grid:4444'));
+    assert.ok(calls.includes('start 2 firefox server=http://grid:4444'));
+    assert.ok(calls.includes('get 2 https://de.shop.test/a'));
+  });
+
   it('a headless driver per scenario, quit after each', async () => {
     const { calls, result } = await run({ baseURL: 'https://shop.test' }, TWO);
     assert.equal(result.success, true);

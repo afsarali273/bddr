@@ -46,6 +46,11 @@ export async function validateProject(req: RunRequest = {}): Promise<ValidationR
     add({ severity: 'error', code: 'plan', message: e.message, ...(e.uri ? { uri: e.uri } : {}), ...(e.line ? { line: e.line } : {}) });
   }
 
+  // projects config (names, dependsOn, tags): checked by the projects-aware plan prepareRun built
+  for (const e of prepared.plan.errors) {
+    if (e.message.startsWith('projects')) add({ severity: 'error', code: 'plan', message: e.message });
+  }
+
   const ids = new Map<string, ScenarioInstance[]>();
   for (const s of prepared.all) ids.set(s.id, [...(ids.get(s.id) ?? []), s]);
   for (const [id, scenarios] of ids) {

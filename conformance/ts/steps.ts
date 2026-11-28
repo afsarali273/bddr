@@ -12,6 +12,9 @@ export function registerConformanceSteps(r: SupportRegistry, trace: string[]): v
   r.defineStep('I record the row value {string}', (ctx: StepContext, name: string) => {
     trace.push(`${name}=${ctx.scenario.example?.[name] ?? '<none>'}`);
   });
+  r.defineStep('I record the param {string}', (ctx: StepContext, name: string) => {
+    trace.push(`${name}=${ctx.params[name] ?? '<none>'}${ctx.scenario.project ? ` [${ctx.scenario.project}]` : ''}`);
+  });
   r.defineStep('the table has {int} rows', (_ctx: StepContext, n: number, table: DataTable) => {
     if (table.rows().length !== n) throw new Error(`expected ${n} rows, got ${table.rows().length}`);
   });

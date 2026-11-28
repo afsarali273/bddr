@@ -65,6 +65,8 @@
         <tr><td><code>--name &lt;regex&gt;</code></td><td>Only scenarios whose name matches.</td></tr>
         <tr><td><code>--no-deps</code></td><td>Do not add the dependencies of selected scenarios.</td></tr>
         <tr><td><code>--rerun-failed &lt;file&gt;</code></td><td>Only scenarios that did not pass in an events file, plus their dependencies.</td></tr>
+        <tr><td><code>--project &lt;name&gt;</code></td><td>Run only this project (repeatable, globs like <code>'pw-*'</code>), plus the projects it depends on unless <code>--no-deps</code>. See <a href="projects.html">Projects</a>.</td></tr>
+        <tr><td><code>--matrix &lt;key=a,b&gt;</code></td><td>Build projects from params instead of the config's projects (repeatable; cross product).</td></tr>
         <tr><td><code>--shard &lt;i/n&gt;</code></td><td>Run shard i of n. Also works with <code>plan</code>. See <a href="sharding.html">Sharding in CI</a>.</td></tr>
         </tbody></table></div>
 

@@ -58,6 +58,8 @@ export function consoleReporter(raw: ReporterOptions = {}): Reporter {
   const hookErrors: string[] = [];
   const parseErrors: string[] = [];
   let currentFeature = '';
+  /** Projects: ` [firefox]` after a scenario name. */
+  const proj = (s: { project?: string }) => (s.project ? dim(` [${s.project}]`) : '');
 
   return {
     name: 'console',
@@ -102,7 +104,7 @@ export function consoleReporter(raw: ReporterOptions = {}): Reporter {
           if (e.willRetry) {
             if (style === 'progress') write(c('pending', 'r'));
             else {
-              write(`  ${c('pending', '↻')} ${s.name} ${dim(`attempt ${e.attempt} failed${e.error ? `: ${e.error.message.split('\n')[0]}` : ''} — retrying`)}\n`);
+              write(`  ${c('pending', '↻')} ${s.name}${proj(s)} ${dim(`attempt ${e.attempt} failed${e.error ? `: ${e.error.message.split('\n')[0]}` : ''} — retrying`)}\n`);
               scenarioLogs.delete(e.scenarioId);
               steps.delete(e.scenarioId);
             }
@@ -116,9 +118,10 @@ export function consoleReporter(raw: ReporterOptions = {}): Reporter {
             write(c(e.status, e.status === 'passed' ? (e.flaky ? 'f' : '.') : ICON[e.status]));
             break;
           }
-          if (s.featureName !== currentFeature) {
-            currentFeature = s.featureName;
-            write(`\n${s.featureName}  ${dim(s.uri)}\n`);
+          const featureKey = `${s.uri}@${s.project ?? ''}`;
+          if (featureKey !== currentFeature) {
+            currentFeature = featureKey;
+            write(`\n${s.featureName}${s.project ? ` [${s.project}]` : ''}  ${dim(s.uri)}\n`);
           }
           const retried = (steps.get(e.scenarioId) ?? []).filter((x) => x.mode === 'retry' && (x.attempts ?? 1) > 1).length;
           const extra =
@@ -130,7 +133,7 @@ export function consoleReporter(raw: ReporterOptions = {}): Reporter {
           const row = !ex
             ? ''
             : dim(ex.source ? ` (${ex.source} row ${ex.sourceRow})` : ` (${ex.name ? `${ex.name} ` : ''}#${ex.index})`);
-          write(`  ${c(e.status, ICON[e.status])} ${s.name}${row}${s.ruleName ? dim(` [${s.ruleName}]`) : ''} ${dim(`:${s.line} ${e.durationMs}ms`)}${extra}\n`);
+          write(`  ${c(e.status, ICON[e.status])} ${s.name}${proj(s)}${row}${s.ruleName ? dim(` [${s.ruleName}]`) : ''} ${dim(`:${s.line} ${e.durationMs}ms`)}${extra}\n`);
           for (const l of scenarioLogs.get(e.scenarioId) ?? []) write(fmtLog(l, '      '));
           scenarioLogs.delete(e.scenarioId);
           if (opts.verbose || (e.status !== 'passed' && e.status !== 'skipped')) {
@@ -153,7 +156,7 @@ export function consoleReporter(raw: ReporterOptions = {}): Reporter {
           if (failures.length) {
             write(`\n${c('failed', 'Failures:')}\n`);
             failures.forEach((f, i) => {
-              write(`\n  ${i + 1}) ${f.scenario.name} ${dim(`${f.scenario.uri}:${f.scenario.line}`)}\n`);
+              write(`\n  ${i + 1}) ${f.scenario.name}${proj(f.scenario)} ${dim(`${f.scenario.uri}:${f.scenario.line}`)}\n`);
               write(`     ${f.message.split('\n').join('\n     ')}\n`);
               const frame = f.stack?.split('\n').find((l) => l.includes(' at ') && !l.includes('node_modules') && !l.includes('node:'));
               if (frame) write(`     ${dim(frame.trim())}\n`);
@@ -161,7 +164,7 @@ export function consoleReporter(raw: ReporterOptions = {}): Reporter {
           }
           if (quarantinedFailures.length) {
             write(`\n${c('skipped', 'Quarantined failures (do not fail the run):')}\n`);
-            for (const q of quarantinedFailures) write(`  - ${q.scenario.name} ${dim(`${q.scenario.uri}:${q.scenario.line}`)}: ${q.message.split('\n')[0]}\n`);
+            for (const q of quarantinedFailures) write(`  - ${q.scenario.name}${proj(q.scenario)} ${dim(`${q.scenario.uri}:${q.scenario.line}`)}: ${q.message.split('\n')[0]}\n`);
           }
           if (snippets.size) {
             write(`\n${c('undefined', 'Undefined steps. Implement them with:')}\n\n`);

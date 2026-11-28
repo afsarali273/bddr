@@ -72,7 +72,7 @@ export interface FixtureDefinition {
 /** Names that are already properties of the step context. */
 export const RESERVED = new Set([
   'run', 'params', 'signal', 'log', 'attach', 'defer', 'feature', 'featureInfo', 'rule', 'scenario', 'state', 'groups',
-  'export', 'from', 'step', 'soft', 'pending', 'skip', 'fixture', 'group', 'groupName', 'then', 'constructor',
+  'export', 'from', 'step', 'soft', 'pending', 'skip', 'fixture', 'group', 'groupName', 'then', 'constructor', 'project',
 ]);
 
 /** Thrown by `inject('name')` / `ctx.name` when an async fixture is not ready; the class wrapper creates it and retries. */

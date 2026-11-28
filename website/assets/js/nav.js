@@ -48,6 +48,7 @@ window.BDDR_NAV = [
       { title: 'Retries and flaky tests', href: 'docs/retries.html', ready: true },
       { title: 'Worker processes', href: 'docs/process-pool.html', ready: true },
       { title: 'Sharding in CI', href: 'docs/sharding.html', ready: true },
+      { title: 'Projects (browsers, devices)', href: 'docs/projects.html', ready: true },
     ],
   },
   {

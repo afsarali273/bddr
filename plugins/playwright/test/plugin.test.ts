@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { afterEach, describe, it } from 'node:test';
-import { EventBus, buildPlan, parseSpec, type BddrEvent } from '@bddr/core';
+import { EventBus, buildPlan, parseSpec, type BddrEvent, type ProjectSpec } from '@bddr/core';
 import { Executor, Given, getGlobalRegistry, resetGlobalRegistry } from '@bddr/runtime';
 import { createPlaywrightPlugin, type PlaywrightPluginOptions } from '../src/index.js';
 
@@ -72,7 +72,7 @@ function fakePlaywright() {
   return { calls, load: async () => module as never };
 }
 
-async function run(options: PlaywrightPluginOptions, src: string, params: Record<string, string> = {}, workers = 1, expectLoader?: () => Promise<never>) {
+async function run(options: PlaywrightPluginOptions, src: string, params: Record<string, string> = {}, workers = 1, expectLoader?: () => Promise<never>, projects?: ProjectSpec[]) {
   resetGlobalRegistry();
   const fake = fakePlaywright();
   const fakeExpect = Object.assign((v: unknown) => ({ v }), { configure: (c: { timeout: number }) => (fake.calls.push(`expect timeout ${c.timeout}`), fakeExpect) });
@@ -93,7 +93,7 @@ async function run(options: PlaywrightPluginOptions, src: string, params: Record
   });
   const scenarios = parseSpec(src, 'pw.feature').scenarios;
   const bus = new EventBus({ keepHistory: true });
-  const result = await new Executor({ registry: getGlobalRegistry(), bus, plan: buildPlan(scenarios, scenarios, { workers }), params }).execute(scenarios);
+  const result = await new Executor({ registry: getGlobalRegistry(), bus, plan: buildPlan(scenarios, scenarios, { workers, ...(projects ? { projects } : {}) }), params }).execute(scenarios);
   const attachments = bus.history!.filter((e): e is Extract<BddrEvent, { type: 'attachment' }> => e.type === 'attachment');
   const logs = bus.history!.flatMap((e) => (e.type === 'log' ? [e.message] : []));
   const errors = bus.history!.flatMap((e) => (e.type === 'stepFinished' && e.error ? [e.error.message] : []));
@@ -105,6 +105,21 @@ afterEach(() => void resetGlobalRegistry());
 const TWO = 'Feature: F\n  Scenario: one\n    Given I open "/a"\n  Scenario: two\n    Given I open "/b"\n';
 
 describe('@bddr/playwright', () => {
+  it('projects: one browser per project, use.playwright merged over the plugin options', async () => {
+    const { calls, result } = await run({ context: { locale: 'en-GB' } }, 'Feature: F\n  Scenario: one\n    Given I open "/a"\n', {}, 2, undefined, [
+      { name: 'chrome', use: { playwright: { browser: 'chromium' } } },
+      { name: 'ff', use: { playwright: { browser: 'firefox', context: { locale: 'de-DE' } } } },
+      { name: 'phone', params: { device: 'Pixel 7' } },
+    ]);
+    assert.equal(result.success, true);
+    assert.equal(calls.filter((c) => c === 'launch chromium headless=true').length, 2); // chrome + phone: separate browsers
+    assert.equal(calls.filter((c) => c === 'launch firefox headless=true').length, 1);
+    assert.ok(calls.includes('context baseURL= locale=en-GB'));
+    assert.ok(calls.includes('context baseURL= locale=de-DE'));
+    assert.ok(calls.includes('context baseURL= mobile locale=en-GB'));
+    assert.equal(calls.filter((c) => c.startsWith('close ')).length, 3);
+  });
+
   it('one browser per worker, a context and page per scenario, closed in the right order', async () => {
     const { calls, result } = await run({}, TWO);
     assert.equal(result.success, true);

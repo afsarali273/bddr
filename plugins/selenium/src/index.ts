@@ -26,7 +26,7 @@
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import type { Condition, ThenableWebDriver, WebDriver, WebElement, WebElementCondition } from 'selenium-webdriver';
-import { defineFixture, definePlugin, type BddrPlugin, type FeatureContext, type RunContext, type StepContext } from '@bddr/runtime';
+import { defineFixture, definePlugin, projectOptions, type BddrPlugin, type FeatureContext, type ProjectInfo, type RunContext, type StepContext } from '@bddr/runtime';
 
 type SeleniumModule = typeof import('selenium-webdriver');
 
@@ -119,15 +119,16 @@ async function loadProjectSelenium(): Promise<SeleniumModule> {
 export function createSeleniumPlugin(load: () => Promise<SeleniumModule> = loadProjectSelenium): BddrPlugin<SeleniumPluginOptions> {
   return definePlugin<SeleniumPluginOptions>({
     name: 'selenium',
-    setup(o = {}) {
-      const screenshot = o.screenshot ?? 'only-on-failure';
-      const waitTimeout = o.waitTimeoutMs ?? 10_000;
-      const baseURLOf = (ctx: { params: Readonly<Record<string, string>> }) => ctx.params['baseURL'] ?? o.baseURL;
+    setup(pluginOptions = {}) {
+      // Projects: `projects[x].use.selenium` is merged over these options for that project's sessions.
+      const O = (ctx: { project?: ProjectInfo } | undefined): SeleniumPluginOptions => projectOptions(ctx, 'selenium', pluginOptions);
+      const baseURLOf = (ctx: { params: Readonly<Record<string, string>>; project?: ProjectInfo }) => ctx.params['baseURL'] ?? O(ctx).baseURL;
 
       defineFixture('selenium', () => load(), { scope: 'worker' });
 
       /** Start one browser session. `extra` overrides the plugin options (newDriver). */
       const start = async (ctx: RunContext, extra: Partial<DriverOptions> = {}): Promise<WebDriver> => {
+        const o = O(ctx);
         const selenium = await ctx.fixture('selenium');
         const name = (extra.browser ?? ctx.params['browser'] ?? o.browser ?? 'chrome') as BrowserName;
         if (!BROWSERS.includes(name)) throw new Error(`@bddr/selenium: browser must be ${BROWSERS.join(', ')} (got "${name}")`);
@@ -168,7 +169,7 @@ export function createSeleniumPlugin(load: () => Promise<SeleniumModule> = loadP
       };
       const quit = (driver: WebDriver) => driver.quit().catch(() => undefined);
       const screenshotTo = async (driver: WebDriver, status: string | undefined, ctx: RunContext) => {
-        if (!keep(screenshot, status)) return;
+        if (!keep(O(ctx).screenshot ?? 'only-on-failure', status)) return;
         try {
           ctx.attach(Buffer.from(await driver.takeScreenshot(), 'base64'), 'image/png', `screenshot ${status ?? ''}`.trim());
         } catch (e) {
@@ -189,7 +190,7 @@ export function createSeleniumPlugin(load: () => Promise<SeleniumModule> = loadP
             `@reuseSession on feature "${ctx.featureInfo.name}" needs @serial on the Feature: scenarios sharing one browser session must run one at a time, in order`,
           );
         }
-        return asked || (o.reuseSession === 'serial' && ctx.scenario.serial === 'feature');
+        return asked || (O(ctx).reuseSession === 'serial' && ctx.scenario.serial === 'feature');
       };
 
       defineFixture(
@@ -231,7 +232,7 @@ export function createSeleniumPlugin(load: () => Promise<SeleniumModule> = loadP
         async (ctx: StepContext) => {
           const driver = await ctx.fixture('driver');
           return ((condition: Parameters<WebDriver['wait']>[0], timeoutMs?: number, message?: string) =>
-            driver.wait(condition, timeoutMs ?? waitTimeout, message)) as never;
+            driver.wait(condition, timeoutMs ?? O(ctx).waitTimeoutMs ?? 10_000, message)) as never;
         },
       );
 

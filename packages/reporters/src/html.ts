@@ -259,10 +259,17 @@ export function renderHtml(d: ReportData): string {
   const hasHistory = d.history.length >= 2;
   const datasetOf = buildDatasets(d.plan);
   const byFeature = new Map<string, PlannedScenario[]>();
-  for (const sc of d.plan) byFeature.set(sc.uri, [...(byFeature.get(sc.uri) ?? []), sc]);
+  // one section per feature, and per project when the run has projects
+  for (const sc of d.plan) {
+    const key = sc.project ? `${sc.uri}@${sc.project}` : sc.uri;
+    byFeature.set(key, [...(byFeature.get(key) ?? []), sc]);
+  }
+  const projects = [...new Set(d.plan.flatMap((sc) => (sc.project ? [sc.project] : [])))];
 
-  const features = [...byFeature.entries()]
-    .map(([uri, scenarios]) => {
+  const features = [...byFeature.values()]
+    .map((scenarios) => {
+      const uri = scenarios[0]!.uri;
+      const project = scenarios[0]!.project;
       const statuses = scenarios.map((x) => d.results.get(x.id)?.status ?? 'skipped');
       const counts = ORDER.filter((st) => statuses.includes(st))
         .map((st) => `<span class="pill st-${st}">${statuses.filter((x) => x === st).length} ${st}</span>`)
@@ -334,10 +341,10 @@ export function renderHtml(d: ReportData): string {
                 .map((c) => `<span class="dc" data-label="${esc(c)}" title="${esc(`${c}: ${sc.example!.values[c] ?? ''}`)}">${esc(sc.example!.values[c] ?? '')}</span>`)
                 .join('')}<span class="dc dc-flags">${flags}${histHtml}</span><span class="meta">${ms(r?.durationMs)}${started ? ` · ${esc(started.workerId)}` : ''}</span><button class="perma" type="button" data-link="${anchor(sc.id)}" title="Copy link to this scenario" aria-label="Copy link to this scenario">🔗</button>${rowNote}</summary>`
             : '';
-          const text = esc(`${sc.name} ${sc.id} ${sc.uri} ${sc.tags.join(' ')} ${(sc.groups ?? []).join(' ')} ${Object.values(sc.example?.values ?? {}).join(' ')} ${sc.example?.source ?? ''}`.toLowerCase());
+          const text = esc(`${sc.name} ${sc.id} ${sc.project ?? ''} ${sc.uri} ${sc.tags.join(' ')} ${(sc.groups ?? []).join(' ')} ${Object.values(sc.example?.values ?? {}).join(' ')} ${sc.example?.source ?? ''}`.toLowerCase());
           const open = status === 'failed' || status === 'ambiguous' || status === 'undefined' ? ' open' : '';
-          return `<details class="scenario st-${status}" id="${anchor(sc.id)}" data-status="${status}" data-text="${text}"${open}>
-${ds ? dataSummary : `<summary><span class="ico">${ICON[status]}</span><span class="name">${esc(sc.name)}</span>${
+          return `<details class="scenario st-${status}" id="${anchor(sc.id)}" data-status="${status}" data-project="${esc(sc.project ?? '')}" data-text="${text}"${open}>
+${ds ? dataSummary : `<summary><span class="ico">${ICON[status]}</span><span class="name">${esc(sc.name)}</span>${sc.project ? `<span class="chip proj">${esc(sc.project)}</span>` : ''}${
             sc.ruleName ? `<span class="rule">Rule: ${esc(sc.ruleName)}</span>` : ''
           }${row ? `<span class="row">${esc(row)}</span>` : ''}${flags}${histHtml}<span class="meta">${ms(r?.durationMs)}${started ? ` · ${esc(started.workerId)}` : ''}</span><button class="perma" type="button" data-link="${anchor(sc.id)}" title="Copy link to this scenario" aria-label="Copy link to this scenario">🔗</button></summary>`}
 <div class="body"><div class="where"><code>${esc(sc.id)}</code> · ${esc(sc.uri)}:${sc.line}</div>${chips ? `<div class="chips">${chips}</div>` : ''}${deps}${
@@ -361,7 +368,7 @@ ${ds ? dataSummary : `<summary><span class="ico">${ICON[status]}</span><span cla
         );
         i = j;
       }
-      return `<section class="feature"><h2>${esc(scenarios[0]!.feature?.name ?? scenarios[0]!.featureName)} <span class="uri">${esc(uri)}</span> ${counts}</h2>${
+      return `<section class="feature"><h2>${esc(scenarios[0]!.feature?.name ?? scenarios[0]!.featureName)}${project ? ` <span class="chip proj">${esc(project)}</span>` : ''} <span class="uri">${esc(uri)}</span> ${counts}</h2>${
         scenarios[0]!.feature?.description ? `<p class="desc">${esc(scenarios[0]!.feature.description)}</p>` : ''
       }${items.join('\n')}</section>`;
     })
@@ -418,7 +425,18 @@ ${ds ? dataSummary : `<summary><span class="ico">${ICON[status]}</span><span cla
           .map((h) => `<div class="reason">${esc(h.kind)} ${esc(h.level)} hook "${esc(h.hookName.replace(/ \(.*\)$/, ''))}" failed: ${esc((h.error?.message ?? '').split('\n')[0])}</div>`)
           .join('')}<a class="btnlink" href="#results">Details in Results →</a></div>`
       : '';
-  const overview = renderOverview(stats, anchor, alerts);
+  // Projects: pass counts per project, each linking to the Results tab filtered to it
+  const projectCard = projects.length
+    ? `<section class="card projects"><h3>Projects</h3><div class="chiprow">${projects
+        .map((p) => {
+          const st = d.plan.filter((sc) => sc.project === p).map((sc) => d.results.get(sc.id)?.status ?? 'skipped');
+          const bad = st.filter((x) => x === 'failed' || x === 'undefined' || x === 'ambiguous').length;
+          const passed = st.filter((x) => x === 'passed').length;
+          return `<a class="pill ${bad ? 'st-failed' : 'st-passed'}" href="#results?project=${encodeURIComponent(p)}" title="show this project's scenarios">${esc(p)}: ${passed}/${st.length} passed${bad ? `, ${bad} failing` : ''}</a>`;
+        })
+        .join('')}</div></section>`
+    : '';
+  const overview = renderOverview(stats, anchor, alerts + projectCard);
   const summary = summaryText(d.title, d.success, when, stats);
   const payload = {
     title: d.title,
@@ -481,7 +499,7 @@ details.scenario>summary::-webkit-details-marker{display:none}details.scenario>s
 .perma{padding:0 5px;font-size:12px;opacity:.45;border-color:transparent;background:transparent}details.scenario:hover .perma,.perma:focus{opacity:1}
 .body{padding:0 12px 10px}.where{color:var(--muted);font-size:12px;margin-bottom:4px}
 .chips{margin:4px 0}.chip{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:4px;padding:0 5px;margin:0 4px 2px 0;color:var(--muted);text-decoration:none}
-a.chip:hover{border-color:var(--accent);color:var(--accent)}.grp{border-color:var(--info);color:var(--info)}.deps{font-size:12px;color:var(--muted);margin:2px 0}
+a.chip:hover{border-color:var(--accent);color:var(--accent)}.grp{border-color:var(--info);color:var(--info)}.proj{border-color:var(--accent);color:var(--accent);margin-left:6px;vertical-align:middle}.deps{font-size:12px;color:var(--muted);margin:2px 0}
 .reason{color:var(--skipped);font-size:13px;margin:4px 0}
 ol.steps{list-style:none;margin:6px 0 0;padding:0}.step{padding:3px 0;border-top:1px dashed var(--line)}
 .line{display:flex;gap:6px;align-items:baseline}.kw{font-weight:600}.dur{margin-left:auto;color:var(--muted);font-size:12px}
@@ -522,7 +540,7 @@ ${VIEW_CSS}</style></head>
 <div class="tb-row">${totals}<span class="tb-count" id="shown"></span><span class="presets"><button type="button" data-preset="all">All</button><button type="button" data-preset="failures">Failures only</button></span></div>
 <div class="tb-row"><input type="search" id="q" placeholder="Search name, tag, id, group, data…" title="Shortcuts: / search · n / p next / previous failure · 1-4 switch tab">
 <label class="sub">logs <select id="lvl"><option value="debug">debug</option><option value="info" selected>info</option><option value="warn">warn</option><option value="error">error</option><option value="none">none</option></select></label>
-<label class="sub"><input type="checkbox" id="bddr"> framework logs</label>
+<label class="sub"><input type="checkbox" id="bddr"> framework logs</label>${projects.length ? `<label class="sub">project <select id="proj"><option value="">all</option>${projects.map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join('')}</select></label>` : ''}
 <button id="expand">Expand all</button><button id="collapse">Collapse all</button></div>
 </div>
 ${features}
@@ -537,7 +555,7 @@ ${historyPanel ? `<div class="panel" id="tab-history">${historyPanel}</div>` : '
 <script type="application/json" id="bddr-data">${dataJson(payload)}</script>
 <script>
 (function(){
-  var body=document.body,root=document.documentElement,q=document.getElementById('q');
+  var body=document.body,root=document.documentElement,q=document.getElementById('q'),projSel=document.getElementById('proj');
   var data={};try{data=JSON.parse(document.getElementById('bddr-data').textContent)}catch(e){}
   var TABS=['overview','results','execution','history'],current='overview',fi=-1;
   function $$(s){return Array.prototype.slice.call(document.querySelectorAll(s))}
@@ -556,15 +574,15 @@ ${historyPanel ? `<div class="panel" id="tab-history">${historyPanel}</div>` : '
   function hiddenStatuses(){var off=[];$$('[data-filter]').forEach(function(c){if(!c.checked)off.push(c.getAttribute('data-filter'))});return off}
   function syncHash(){
     if(current!=='results')return;
-    var p=[],v=q.value.trim(),h=hiddenStatuses();
-    if(v)p.push('q='+encodeURIComponent(v));if(h.length)p.push('hide='+h.join(','));
+    var p=[],v=q.value.trim(),h=hiddenStatuses(),pj=projSel?projSel.value:'';
+    if(v)p.push('q='+encodeURIComponent(v));if(h.length)p.push('hide='+h.join(','));if(pj)p.push('project='+encodeURIComponent(pj));
     try{history.replaceState(null,'','#results'+(p.length?'?'+p.join('&'):''))}catch(e){}
   }
   function apply(skipHash){
     var off={};hiddenStatuses().forEach(function(x){off[x]=1});
-    var text=q.value.trim().toLowerCase();
+    var text=q.value.trim().toLowerCase(),pj=projSel?projSel.value:'';
     $$('details.scenario').forEach(function(d){
-      var hide=off[d.getAttribute('data-status')]||(text&&d.getAttribute('data-text').indexOf(text)<0);
+      var hide=off[d.getAttribute('data-status')]||(text&&d.getAttribute('data-text').indexOf(text)<0)||(pj&&d.getAttribute('data-project')!==pj);
       d.classList.toggle('hidden',!!hide);
     });
     var vis=0,all=0;$$('details.scenario').forEach(function(d){all++;if(!d.classList.contains('hidden'))vis++});
@@ -579,7 +597,7 @@ ${historyPanel ? `<div class="panel" id="tab-history">${historyPanel}</div>` : '
     if(name.indexOf('sc-')===0){showTab('results');var t=document.getElementById(name);if(t)flash(t);return}
     showTab(name||'overview');
     if(current==='results'&&qi>=0){
-      q.value=ps.get('q')||'';var hide=(ps.get('hide')||'').split(',');
+      q.value=ps.get('q')||'';var hide=(ps.get('hide')||'').split(',');if(projSel)projSel.value=ps.get('project')||'';
       $$('[data-filter]').forEach(function(c){c.checked=hide.indexOf(c.getAttribute('data-filter'))<0});apply(true);
     }
     if(scroll!==false)window.scrollTo(0,0);
@@ -593,6 +611,7 @@ ${historyPanel ? `<div class="panel" id="tab-history">${historyPanel}</div>` : '
   }
   document.querySelectorAll('[data-filter]').forEach(function(c){c.addEventListener('change',function(){apply()})});
   q.addEventListener('input',function(){apply()});
+  if(projSel)projSel.addEventListener('change',function(){apply()});
   $$('[data-preset]').forEach(function(b){b.addEventListener('click',function(){
     var only=b.getAttribute('data-preset')==='failures';
     $$('[data-filter]').forEach(function(c){var k=c.getAttribute('data-filter');c.checked=!only||(k!=='passed'&&k!=='skipped'&&k!=='pending')});

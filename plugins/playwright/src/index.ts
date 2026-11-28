@@ -36,7 +36,7 @@ import type {
   Page,
   Video,
 } from 'playwright';
-import { defineFixture, definePlugin, type BddrPlugin, type FeatureContext, type RunContext, type StepContext } from '@bddr/runtime';
+import { defineFixture, definePlugin, projectOptions, type BddrPlugin, type FeatureContext, type ProjectInfo, type RunContext, type StepContext } from '@bddr/runtime';
 
 type PlaywrightModule = typeof import('playwright');
 type ExpectModule = typeof import('@playwright/test');
@@ -123,11 +123,14 @@ export function createPlaywrightPlugin(
   return definePlugin<PlaywrightPluginOptions>({
     name: 'playwright',
     setup(o = {}) {
+      // Projects: `projects[x].use.playwright` is merged over these options for that project's fixtures.
+      const O = (ctx: { project?: ProjectInfo } | undefined): PlaywrightPluginOptions => projectOptions(ctx, 'playwright', o);
       const outputDir = resolve(o.outputDir ?? 'reports/playwright');
-      const screenshot = o.screenshot ?? 'only-on-failure';
-      const trace = o.trace ?? 'off';
-      const video = o.video ?? 'off';
-      const baseURLOf = (ctx: { params: Readonly<Record<string, string>> }) => ctx.params['baseURL'] ?? o.context?.baseURL;
+      const modes = (ctx: { project?: ProjectInfo }) => {
+        const x = O(ctx);
+        return { screenshot: x.screenshot ?? 'only-on-failure', trace: x.trace ?? 'off', video: x.video ?? 'off' } as const;
+      };
+      const baseURLOf = (ctx: { params: Readonly<Record<string, string>>; project?: ProjectInfo }) => ctx.params['baseURL'] ?? O(ctx).context?.baseURL;
       const artifactName = (ctx: StepContext) => `${slug(ctx.scenario.id)}${ctx.scenario.attempt > 1 ? `-attempt${ctx.scenario.attempt}` : ''}`;
 
       defineFixture(
@@ -142,7 +145,7 @@ export function createPlaywrightPlugin(
 
       defineFixture(
         'expect',
-        async () => {
+        async (ctx) => {
           let base: Expect;
           try {
             const mod = await loadExpect(); // CommonJS package: the named export may only exist on `default`
@@ -151,14 +154,18 @@ export function createPlaywrightPlugin(
           } catch (e) {
             throw new Error(`@bddr/playwright: the "expect" fixture needs the optional package @playwright/test (npm i -D @playwright/test, same version as playwright): ${e instanceof Error ? e.message : String(e)}`);
           }
-          return o.expectTimeoutMs === undefined ? base : base.configure({ timeout: o.expectTimeoutMs });
+          const timeout = O(ctx).expectTimeoutMs;
+          return timeout === undefined ? base : base.configure({ timeout });
         },
         { scope: 'worker' },
       );
 
       defineFixture(
         'browser',
-        async ({ playwright, params }) => {
+        async (ctx) => {
+          const playwright = ctx.playwright;
+          const params = ctx.params;
+          const o = O(ctx);
           const name = (params['browser'] ?? o.browser ?? 'chromium') as BrowserName;
           if (!BROWSERS.includes(name)) throw new Error(`@bddr/playwright: browser must be ${BROWSERS.join(', ')} (got "${name}")`);
           const headed = bool(params['headed']);
@@ -179,7 +186,7 @@ export function createPlaywrightPlugin(
 
       // ---- contexts: one per scenario, or one per @serial feature when it reuses
       const deviceOptions = (ctx: RunContext): BrowserContextOptions => {
-        const name = ctx.params['device'] ?? o.device;
+        const name = ctx.params['device'] ?? O(ctx).device;
         if (!name) return {};
         const device = (ctx.playwright as PlaywrightModule).devices[name];
         if (!device) throw new Error(`@bddr/playwright: unknown device "${name}" (see Object.keys(playwright.devices))`);
@@ -189,16 +196,18 @@ export function createPlaywrightPlugin(
         const baseURL = baseURLOf(ctx);
         const context = await browser.newContext({
           ...deviceOptions(ctx),
-          ...o.context,
+          ...O(ctx).context,
           ...(baseURL ? { baseURL } : {}),
-          ...(video !== 'off' ? { recordVideo: { dir: join(outputDir, 'videos'), ...o.context?.recordVideo } } : {}),
+          ...(modes(ctx).video !== 'off' ? { recordVideo: { dir: join(outputDir, 'videos'), ...O(ctx).context?.recordVideo } } : {}),
         });
-        if (o.actionTimeoutMs !== undefined) context.setDefaultTimeout(o.actionTimeoutMs);
-        if (o.navigationTimeoutMs !== undefined) context.setDefaultNavigationTimeout(o.navigationTimeoutMs);
-        if (trace !== 'off') await context.tracing.start({ screenshots: true, snapshots: true, sources: true, title });
+        const { actionTimeoutMs, navigationTimeoutMs } = O(ctx);
+        if (actionTimeoutMs !== undefined) context.setDefaultTimeout(actionTimeoutMs);
+        if (navigationTimeoutMs !== undefined) context.setDefaultNavigationTimeout(navigationTimeoutMs);
+        if (modes(ctx).trace !== 'off') await context.tracing.start({ screenshots: true, snapshots: true, sources: true, title });
         return context;
       };
       const closeContext = async (context: BrowserContext, status: string | undefined, name: string, ctx: RunContext) => {
+        const { trace, video } = modes(ctx);
         if (trace !== 'off') {
           if (keep(trace, status)) {
             const path = join(outputDir, 'traces', `${name}.zip`);
@@ -222,7 +231,7 @@ export function createPlaywrightPlugin(
         }
       };
       const screenshotTo = async (page: Page, status: string | undefined, ctx: RunContext) => {
-        if (!keep(screenshot, status) || page.isClosed()) return;
+        if (!keep(modes(ctx).screenshot, status) || page.isClosed()) return;
         try {
           ctx.attach(await page.screenshot({ fullPage: true }), 'image/png', `screenshot ${status ?? ''}`.trim());
         } catch (e) {
@@ -244,7 +253,7 @@ export function createPlaywrightPlugin(
             `@reuseContext on feature "${ctx.featureInfo.name}" needs @serial on the Feature: scenarios sharing one browser context must run one at a time, in order`,
           );
         }
-        return asked || (o.reuseContext === 'serial' && ctx.scenario.serial === 'feature');
+        return asked || (O(ctx).reuseContext === 'serial' && ctx.scenario.serial === 'feature');
       };
 
       defineFixture(
@@ -301,12 +310,13 @@ export function createPlaywrightPlugin(
             const baseURL = baseURLOf(ctx);
             const context = await browser.newContext({
               ...deviceOptions(ctx),
-              ...o.context,
+              ...O(ctx).context,
               ...(baseURL ? { baseURL } : {}),
               ...options,
             });
-            if (o.actionTimeoutMs !== undefined) context.setDefaultTimeout(o.actionTimeoutMs);
-            if (o.navigationTimeoutMs !== undefined) context.setDefaultNavigationTimeout(o.navigationTimeoutMs);
+            const { actionTimeoutMs, navigationTimeoutMs } = O(ctx);
+            if (actionTimeoutMs !== undefined) context.setDefaultTimeout(actionTimeoutMs);
+            if (navigationTimeoutMs !== undefined) context.setDefaultNavigationTimeout(navigationTimeoutMs);
             opened.push(context);
             return context;
           };
@@ -319,8 +329,8 @@ export function createPlaywrightPlugin(
       defineFixture(
         'request',
         async (ctx) => {
-          const baseURL = o.request?.baseURL ?? baseURLOf(ctx);
-          return ctx.playwright.request.newContext({ ...o.request, ...(baseURL ? { baseURL } : {}) });
+          const baseURL = O(ctx).request?.baseURL ?? baseURLOf(ctx);
+          return ctx.playwright.request.newContext({ ...O(ctx).request, ...(baseURL ? { baseURL } : {}) });
         },
         { teardown: (r) => r.dispose() },
       );
