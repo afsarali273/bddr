@@ -29,6 +29,11 @@
   ],
   "exclude": [
     "examples/playwright-showcase/**",
-    "examples/selenium-showcase/**"
+    "examples/selenium-showcase/**",
+    "examples/playwright-offline/**",
+    "examples/selenium-offline/**",
+    "examples/axios-offline/**",
+    "examples/playwright-projects/**",
+    "examples/selenium-projects/**"
   ]
 }

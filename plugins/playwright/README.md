@@ -120,12 +120,14 @@ Feature: Checkout journey
 
 ## Example
 
-`example/` is a complete project that runs offline (a local HTTP server is a worker fixture): UI login scenarios in a
-serial group with a page object, and API scenarios that never open a browser.
+[`examples/playwright-offline`](../../examples/playwright-offline) is a complete project that runs offline (a local
+HTTP server is a worker fixture): UI login scenarios in a serial group with a page object, and API scenarios that never
+open a browser. [`examples/playwright-projects`](../../examples/playwright-projects) runs the same kind of suite on
+Chromium, Firefox and a phone in one run, with projects.
 
 ```bash
-cd plugins/playwright && npm install && npx playwright install chromium
-cd example && npx bddr            # or: npx bddr --pool process -w 2, -D headed=true, --tags @api
+cd examples/playwright-offline && npm install && npx playwright install chromium
+npx bddr            # or: npx bddr --pool process -w 2, -D headed=true, --tags @api
 ```
 
 ## Developing

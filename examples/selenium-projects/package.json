@@ -1,0 +1,32 @@
+{
+  "name": "bddr-selenium-projects",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Projects with @bddr/selenium: the same offline suite on Chrome, Firefox and a narrow window in one run",
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "validate": "bddr validate --fail-on-warnings",
+    "plan": "bddr plan",
+    "test": "bddr run",
+    "test:firefox": "bddr run --project firefox",
+    "test:grid": "bddr run -D server=http://localhost:4444",
+    "verify": "npm run build && npm run validate && npm test"
+  },
+  "dependencies": {
+    "@bddr/cli": "file:../../packages/cli",
+    "@bddr/core": "file:../../packages/core",
+    "@bddr/reporters": "file:../../packages/reporters",
+    "@bddr/runtime": "file:../../packages/runtime",
+    "@bddr/selenium": "file:../../plugins/selenium",
+    "selenium-webdriver": "^4.27.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "@types/selenium-webdriver": "^4.1.28",
+    "typescript": "~5.9.3"
+  },
+  "engines": {
+    "node": ">=20.10"
+  }
+}

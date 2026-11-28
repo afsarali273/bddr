@@ -81,12 +81,12 @@ plugins: [playwright({ ... }), axios({ baseURL: 'https://api.example.com' })]
 
 ## Example
 
-`example/` runs offline (a local products API is a worker fixture): list, create/read/delete, validation errors, 404s,
-token handling.
+[`examples/axios-offline`](../../examples/axios-offline) runs offline (a local products API is a worker fixture): list,
+create/read/delete, validation errors, 404s, token handling.
 
 ```bash
-cd plugins/axios && npm install
-cd example && npx bddr            # or: npx bddr --pool process -w 3, -D token=wrong
+cd examples/axios-offline && npm install
+npx bddr            # or: npx bddr --pool process -w 3, -D token=wrong
 ```
 
 ## Developing

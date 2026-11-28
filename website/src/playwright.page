@@ -124,6 +124,7 @@ $ npx bddr run --pool process --workers 4</cb>
 
 <h2>Examples</h2>
 <ul>
-  <li><code>plugins/playwright/example</code> runs offline with a local server.</li>
+  <li><code>examples/playwright-offline</code> runs offline with a local server.</li>
+  <li><code>examples/playwright-projects</code> runs the same kind of suite on Chromium, Firefox and a phone in one run, with <a href="projects.html">projects</a>.</li>
   <li><code>examples/playwright-showcase</code> has 139 scenarios against public sites, with page objects, groups, API steps and mixed UI and API.</li>
 </ul>

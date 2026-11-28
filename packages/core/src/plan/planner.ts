@@ -597,6 +597,7 @@ function buildProjectsPlan(all: readonly ScenarioInstance[], selected: readonly 
       });
     }
     for (const g of sub.groups.values()) {
+      if (!g.members.length) continue; // a configured group with no members in this project: nothing to schedule or show
       groups.set(nsGroup(g.name), {
         ...g,
         name: nsGroup(g.name),

@@ -1,0 +1,27 @@
+{
+  "name": "bddr-axios-offline",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Offline example of @bddr/axios: API scenarios against a local products API, no browser",
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "validate": "bddr validate --fail-on-warnings",
+    "plan": "bddr plan",
+    "test": "bddr run",
+    "verify": "npm run build && npm run validate && npm test"
+  },
+  "dependencies": {
+    "@bddr/axios": "^0.1.1",
+    "@bddr/cli": "^0.1.1",
+    "@bddr/runtime": "^0.1.1",
+    "axios": "^1.7.9"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "typescript": "~5.9.3"
+  },
+  "engines": {
+    "node": ">=20.10"
+  }
+}

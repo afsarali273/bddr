@@ -172,7 +172,9 @@ scope. Failure semantics (what is skipped and what still runs) are a documented 
   `@bddr/selenium`, `@bddr/axios`.
 - Ports and adapters: `SpecParser`, `TagExpressionEngine`, `StepExpressionEngine`. Cucumber libraries are imported only in `adapters/`.
 - Language-neutral **conformance suite** (9 features with expected JSON) that the Java port must also pass.
-- Runnable examples: `examples/basic`, `examples/orchestration`, `examples/resilience`, the standalone `examples/selenium-showcase`
+- Runnable examples: `examples/basic`, `examples/orchestration`, `examples/resilience`; offline plugin examples
+  `examples/playwright-offline`, `examples/selenium-offline`, `examples/axios-offline` (npm 0.1.1); projects examples
+  `examples/playwright-projects` and `examples/selenium-projects` (repo packages until 0.2.0); the standalone `examples/selenium-showcase`
   and the `examples/playwright-showcase` real project (125 UI/API scenarios across 13 feature files, powered by Playwright but
   run by bddr).
 - 26 ADRs recording the design decisions (ADR-026: the rename from bddx to bddr).

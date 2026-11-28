@@ -97,4 +97,4 @@ config folder; paths starting with `.` are relative to it. A missing plugin is a
   screenshots, traces and videos by `'off' | 'on' | 'only-on-failure'`; `-D browser= / headed= / baseURL=` overrides.
   `reuseContext: 'serial'` (or `@reuseContext` on a `@serial` feature) gives the whole feature one context and page.
   A standalone package (not a bddr workspace): Playwright is its peer dependency, never bddr's. Offline example in
-  `plugins/playwright/example`. See its README.
+  `examples/playwright-offline`. See its README.

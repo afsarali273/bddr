@@ -91,12 +91,13 @@ Feature: Checkout journey
 
 ## Example
 
-`example/` is a complete project that runs offline (a local HTTP server is a worker fixture): login scenarios with a
-page object, and a `@serial @reuseSession` journey.
+[`examples/selenium-offline`](../../examples/selenium-offline) is a complete project that runs offline (a local HTTP
+server is a worker fixture): login scenarios with a page object, and a `@serial @reuseSession` journey.
+[`examples/selenium-projects`](../../examples/selenium-projects) runs it on Chrome and Firefox in one run, with projects.
 
 ```bash
-cd plugins/selenium && npm install
-cd example && npx bddr            # or: -D browser=firefox, -D headed=true, --pool process -w 2
+cd examples/selenium-offline && npm install
+npx bddr            # or: -D browser=firefox, -D headed=true, --pool process -w 2
 ```
 
 ## Developing

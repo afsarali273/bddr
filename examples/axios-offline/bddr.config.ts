@@ -1,5 +1,5 @@
 import { defineConfig } from '@bddr/cli';
-import { axios } from '../src/index.js'; // in your project: import { axios } from '@bddr/axios';
+import { axios } from '@bddr/axios';
 
 export default defineConfig({
   features: 'features/**/*.feature',

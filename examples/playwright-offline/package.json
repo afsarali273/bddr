@@ -1,0 +1,27 @@
+{
+  "name": "bddr-playwright-offline",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Offline example of @bddr/playwright: a local shop server, page objects, UI and API scenarios, one browser session per serial feature",
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "validate": "bddr validate --fail-on-warnings",
+    "plan": "bddr plan",
+    "test": "bddr run",
+    "verify": "npm run build && npm run validate && npm test"
+  },
+  "dependencies": {
+    "@bddr/cli": "^0.1.1",
+    "@bddr/playwright": "^0.1.1",
+    "@bddr/runtime": "^0.1.1",
+    "playwright": "^1.65.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "typescript": "~5.9.3"
+  },
+  "engines": {
+    "node": ">=20.10"
+  }
+}

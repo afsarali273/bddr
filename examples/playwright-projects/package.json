@@ -1,0 +1,31 @@
+{
+  "name": "bddr-playwright-projects",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Projects with @bddr/playwright: the same offline suite on Chromium, Firefox and a phone in one run",
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "validate": "bddr validate --fail-on-warnings",
+    "plan": "bddr plan",
+    "test": "bddr run",
+    "test:firefox": "bddr run --project firefox",
+    "test:matrix": "bddr run --matrix browser=chromium,firefox",
+    "verify": "npm run build && npm run validate && npm test"
+  },
+  "dependencies": {
+    "@bddr/cli": "file:../../packages/cli",
+    "@bddr/core": "file:../../packages/core",
+    "@bddr/playwright": "file:../../plugins/playwright",
+    "@bddr/reporters": "file:../../packages/reporters",
+    "@bddr/runtime": "file:../../packages/runtime",
+    "playwright": "^1.65.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "typescript": "~5.9.3"
+  },
+  "engines": {
+    "node": ">=20.10"
+  }
+}

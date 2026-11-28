@@ -1,0 +1,28 @@
+{
+  "name": "bddr-selenium-offline",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Offline example of @bddr/selenium: a local shop server, page objects and one browser session per serial feature",
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "validate": "bddr validate --fail-on-warnings",
+    "plan": "bddr plan",
+    "test": "bddr run",
+    "verify": "npm run build && npm run validate && npm test"
+  },
+  "dependencies": {
+    "@bddr/cli": "^0.1.1",
+    "@bddr/runtime": "^0.1.1",
+    "@bddr/selenium": "^0.1.1",
+    "selenium-webdriver": "^4.27.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "@types/selenium-webdriver": "^4.1.28",
+    "typescript": "~5.9.3"
+  },
+  "engines": {
+    "node": ">=20.10"
+  }
+}

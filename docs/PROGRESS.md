@@ -461,3 +461,16 @@ Worked directly in the user's folder via device shell.
 - Not done: per-project workers/retry/timeouts, teardown projects, project separation in Cucumber Messages and living
   docs; the showcases do not use projects yet.
 
+### 2026-11-28: plugin examples moved to examples/; projects examples
+- `plugins/{playwright,selenium,axios}/example` moved (git mv) to `examples/playwright-offline`, `examples/selenium-offline`,
+  `examples/axios-offline`. Each is now a standalone project on the npm packages (`^0.1.1`) with its own package.json,
+  tsconfig, .gitignore and README. Checked from npm: typecheck and `validate` clean for all three; axios-offline (6/6)
+  and the playwright-offline `@api` scenarios ran green; the browser scenarios need a machine with browsers.
+- New `examples/playwright-projects` (setup, api, chromium, firefox, mobile = Pixel 7 de-DE) and
+  `examples/selenium-projects` (setup, chrome, firefox, chrome-narrow), offline, on the repo packages via `file:` links
+  until 0.2.0 is published. Plan/validate clean; setup and api projects ran green here; UI projects not run (no browsers
+  in the sandbox).
+- Planner: with projects, configured groups with no members in a project are no longer copied (cleaner `bddr plan`).
+- Plugin READMEs, website pages (Playwright, Selenium, axios, Projects), FIXTURES.md and root `tsconfig.test.json`
+  (excludes the standalone examples) updated.
+

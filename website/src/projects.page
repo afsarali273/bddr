@@ -87,6 +87,12 @@ export default definePlugin({
   <li><code>--rerun-failed</code> reruns only the copies that failed, and <code>bddr report</code> merges runs per copy.</li>
 </ul>
 
+<h2>Examples</h2>
+<ul>
+  <li><code>examples/playwright-projects</code>: setup, API, Chromium, Firefox and a Pixel 7 project, offline.</li>
+  <li><code>examples/selenium-projects</code>: setup, Chrome, Firefox and a narrow Chrome window, offline; add <code>-D server=...</code> for a Grid.</li>
+</ul>
+
 <h2>Not covered yet</h2>
 <ul>
   <li>Different <code>workers</code>, <code>retry</code> or timeouts per project. Run those projects as separate CI jobs with <code>--project</code> for now.</li>
