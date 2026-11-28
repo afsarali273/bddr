@@ -16,12 +16,12 @@
     "verify": "npm run build && npm run validate && npm test"
   },
   "dependencies": {
-    "@bddr/axios": "file:../../plugins/axios",
-    "@bddr/cli": "file:../../packages/cli",
-    "@bddr/core": "file:../../packages/core",
-    "@bddr/playwright": "file:../../plugins/playwright",
-    "@bddr/reporters": "file:../../packages/reporters",
-    "@bddr/runtime": "file:../../packages/runtime",
+    "@bddr/axios": "^0.1.1",
+    "@bddr/cli": "^0.1.1",
+    "@bddr/core": "^0.1.1",
+    "@bddr/playwright": "^0.1.1",
+    "@bddr/reporters": "^0.1.1",
+    "@bddr/runtime": "^0.1.1",
     "axios": "^1.7.9",
     "playwright": "^1.65.1"
   },
