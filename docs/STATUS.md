@@ -239,9 +239,10 @@ scenarioRetry, timeout), `defaultMode`, `logLevel`, `retry` (scenario, delay, ba
    - DONE (2026-11-28): ran the live Playwright showcase (139/139) and Selenium showcase validation/Firefox smoke. Full
      Selenium Chrome coverage is blocked until ChromeDriver matches the installed Chrome; see
      [FEATURE-VERIFICATION.md](FEATURE-VERIFICATION.md).
-   - CI workflow that runs `npm run verify`.
-   - Small fixes: warn when `--shard` meets `@exclusive`; better default for `--results` in `bddr docs`; `AfterWorker` still runs after
-     a failed `BeforeWorker` (cascading error).
+   - DONE (2026-11-29): CI runs `npm run verify` on Node 20 and 22, the three plugin test suites, and the offline feature-check
+     (`.github/workflows/ci.yml`). The three small fixes were already in (`--shard` with `@exclusive` warns, now also with projects;
+     `bddr docs` defaults `--results` to the latest history run, then `reports/events.ndjson`; `AfterWorker` does not run after a failed
+     `BeforeWorker`), each now covered by a test.
 2. **Phase 5: done for TypeScript** (the owner confirmed the VS Code extension work complete on 2026-11-29, including the packaged extension on other platforms)
    - Only left: re-check the extension against the Java and Python runners once those ports exist (Phases 7 and 8). The [VS Code guide](../website/docs/vscode.html) covers installation, examples and troubleshooting. The [TypeScript preview](../extensions/vscode/README.md) supports authoring, navigation, runs and debugging. See the [extension plan](design/vscode.md) for Java and Python.
 3. **Phase 6: ecosystem (remaining)**

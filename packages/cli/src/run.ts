@@ -298,7 +298,7 @@ export async function prepareRun(req: RunRequest = {}): Promise<PreparedRun> {
     shardNote = [
       `shard ${spec.index}/${spec.count}: ${sh.ids.length} of ${total} scenario(s); estimated load per shard: ${sh.loads.map((l) => `${Math.round(l)}ms`).join(', ')}`,
       ...(!runs.length ? ['shard: no run history, scenarios weighted equally (enable `history: true` and run once for duration-based balancing)'] : []),
-      ...(spec.count > 1 && all.some((x) => sh.ids.includes(x.id) && plan.byId.get(x.id)?.exclusive)
+      ...(spec.count > 1 && plan.nodes.some((n) => n.exclusive) // plan now holds only this shard's scenarios (project copies included)
         ? ['shard: `@exclusive` keeps a scenario alone only within its own shard; the other shards run at the same time on other machines']
         : []),
       ...(sh.largestUnit.ids.length > total / spec.count && spec.count > 1

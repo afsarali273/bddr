@@ -21,3 +21,41 @@ jobs:
       - run: npm run build
       - name: Typecheck, tests and the offline examples
         run: npm run verify
+
+  plugins:
+    # The Playwright, Selenium and axios plugins have their own packages and tests (no browsers needed: they use fakes).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Test each plugin
+        run: |
+          for p in playwright selenium axios; do
+            (cd plugins/$p && npm ci && npm run build && npm test)
+          done
+
+  feature-check:
+    # Runs the real CLI against real projects (projects x groups x serial x locks x retries x shards x pools x signals ...).
+    # Browser and public-site checks (J) are skipped here; `verify` and the plugin tests run in the other jobs.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Offline feature check
+        run: node feature-check/run.mjs --skip-browsers --skip-network --only A,B,C,D,E,F,G,H,I,L,M,N --report feature-check-report.md
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: feature-check-report
+          path: feature-check-report.md
+

@@ -17,6 +17,7 @@ const dataProject = fileURLToPath(new URL('./fixtures/data-project/', import.met
 const orchestration = fileURLToPath(new URL('../../../examples/orchestration/', import.meta.url));
 const resilience = fileURLToPath(new URL('../../../examples/resilience/', import.meta.url));
 const signalProject = fileURLToPath(new URL('./fixtures/signal-project/', import.meta.url));
+const shardExclusive = fileURLToPath(new URL('./fixtures/shard-exclusive-project/', import.meta.url));
 const rerunProject = fileURLToPath(new URL('./fixtures/rerun-project/', import.meta.url));
 const poolProject = fileURLToPath(new URL('./fixtures/pool-project/', import.meta.url));
 const validateProject = fileURLToPath(new URL('./fixtures/validate-project/', import.meta.url));
@@ -67,6 +68,19 @@ describe.skipIf(!built)('bddr CLI (built)', () => {
     }
     expect(bddr('run', 'features/mixed.feature:7', '--timeout', '5000').out).toContain('1 scenario');
     expect(bddr('run', 'features/mixed.feature:7', '--set', 'retry.scenario=1').out).toContain('1 scenario');
+  });
+
+  it('--shard warns that @exclusive only holds within a shard, with and without projects', () => {
+    for (const config of ['bddr.config.ts', 'bddr.plain.config.ts']) {
+      let warned = 0;
+      for (const shard of ['1/2', '2/2']) {
+        const r = bddrIn(shardExclusive, 'run', '-c', config, '--shard', shard);
+        if (r.err.includes('`@exclusive` keeps a scenario alone only within its own shard')) warned++;
+      }
+      expect(warned, config).toBeGreaterThan(0);
+    }
+    const one = bddrIn(shardExclusive, 'run', '-c', 'bddr.plain.config.ts', '--shard', '1/1');
+    expect(one.err).not.toContain('@exclusive');
   });
 
   it('selects by file:line', () => {
@@ -507,6 +521,18 @@ describe.skipIf(!built)('applySetOverrides', () => {
     expect(html).toContain('Basic shop');
     expect(html).toContain('Shopping basket');
     expect(html).toContain('13 passed');
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('bddr docs without --results colours scenarios from the latest history run', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'bddr-docs-default-'));
+    const basic = join(orchestration, '..', 'basic');
+    const history = ['--set', `history={"dir":"${dir.split('\\').join('/')}/h","keep":3}`];
+    expect(spawnSync(process.execPath, [bin, ...history, '-f', 'progress'], { cwd: basic, encoding: 'utf8' }).status).toBe(0);
+    const out = join(dir, 'docs.html');
+    const r = spawnSync(process.execPath, [bin, 'docs', ...history, '-o', out], { cwd: basic, encoding: 'utf8' });
+    expect(r.status).toBe(0);
+    expect(readFileSync(out, 'utf8')).toContain('13 passed');
     rmSync(dir, { recursive: true, force: true });
   });
 });
