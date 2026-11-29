@@ -159,4 +159,35 @@ describe('projectOptions', () => {
     expect(projectOptions(undefined, 'pw', defaults)).toBe(defaults);
     expect(mergeDeep({ a: 1 }, { a: undefined, b: 2 })).toEqual({ a: 1, b: 2 });
   });
+
+  it('ctx.from() of an id that only exists in another project says to use <id>@<project>', async () => {
+    const SRC2 = `Feature: Hint
+  @id:seed @only-seed
+  Scenario: seed
+    Given I seed
+
+  @id:reader
+  Scenario: reader
+    Given I read
+`;
+    const r = new SupportRegistry();
+    let message = '';
+    let full = '';
+    r.defineStep('I seed', (ctx: StepContext) => ctx.export('v', 1));
+    r.defineStep('I read', (ctx: StepContext) => {
+      full = String(ctx.from('seed@seed').get('v'));
+      try { ctx.from('seed'); } catch (e) { message = (e as Error).message; }
+    });
+    const scenarios = parseSpec(SRC2, 'hint.feature').scenarios;
+    const plan = buildPlan(scenarios, scenarios, {
+      projects: [{ name: 'seed', tags: '@only-seed' }, { name: 'a', tags: 'not @only-seed', dependsOn: ['seed'] }],
+      workers: 1,
+    });
+    expect(plan.errors).toEqual([]);
+    const result = await new Executor({ registry: r, bus: new EventBus({ keepHistory: true }), plan }).execute(scenarios);
+    expect(result.success).toBe(true);
+    expect(full).toBe('1');
+    expect(message).toContain('no scenario with this id in the plan');
+    expect(message).toContain('"seed@seed"');
+  });
 });

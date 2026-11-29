@@ -84,4 +84,4 @@ lede: The complete list, as printed by bddr --help for version 0.1.0. Options ap
 </tbody></table></div>
 
 <h2>Exit codes</h2>
-<p><code>0</code> passed, <code>1</code> failed, <code>2</code> usage, configuration or parse error, <code>130</code> interrupted.</p>
+<p><code>0</code> passed, <code>1</code> failed, <code>2</code> usage, configuration or parse error, <code>130</code> interrupted (SIGINT), <code>143</code> terminated (SIGTERM).</p>

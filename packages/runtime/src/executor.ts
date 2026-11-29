@@ -194,6 +194,12 @@ export class Executor implements WorkerExecutor {
   private workerBeforeFailed = false;
   private readonly signal: AbortSignal;
 
+  /** Hint for ctx.from(): copies of this id that live in other projects must be addressed as `<id>@<project>`. */
+  private otherProjectCopies(ref: string): string {
+    const copies = [...this.plan.byId.keys()].filter((k) => k.startsWith(`${ref}@`));
+    return copies.length ? `. Copies in other projects need the project suffix: ${copies.slice(0, 5).map((k) => `"${k}"`).join(', ')}` : '';
+  }
+
   constructor(private readonly opts: ExecuteOptions) {
     this.params = Object.freeze({ ...(opts.params ?? {}) });
     this.signal = opts.signal ?? new AbortController().signal;
@@ -1560,7 +1566,7 @@ export class Executor implements WorkerExecutor {
           throw new Error(
             known
               ? `ctx.from("${id}"): that scenario has not finished yet. Add @dependsOn:${id} to wait for it.`
-              : `ctx.from("${id}"): no scenario with this id in the plan`,
+              : `ctx.from("${id}"): no scenario with this id in the plan${this.otherProjectCopies(ref)}`,
           );
         }
         const bucket = this.exportsById.get(id) ?? {};

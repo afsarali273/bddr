@@ -134,3 +134,42 @@ The two findings first left open as owner decisions have since been resolved (20
   errors. `examples/basic`'s `@wip` scenario no longer fails `bddr validate`.
 - **Empty shards**: a shard with nothing to run still exits 0, and now writes a valid, empty events file (`runStarted`
   and a successful `runFinished`) for each `ndjson` reporter, so `bddr report shard-*.ndjson` needs no special case.
+
+## Complete end-to-end validation round (2026-11-29)
+
+The sandbox harness now lives in the repo as `feature-check/` (see its README). It runs the real built CLI against real
+projects and judges what happened from exit codes, statuses and **event timestamps** (peak concurrency, overlap,
+ordering), not only pass/fail. 119 checks: the original 73 plus **46 new cross-feature checks** (L1-L20, M1-M15, N1-N11)
+that combine projects, profiles, dependencies, groups, `@serial` features, locks, `@exclusive`, `@priority`, retries,
+flaky and quarantine, shards, `--rerun-failed`, both pools, time budgets, signals, hooks, data rows, outlines,
+selection and malformed input. Two fixture projects (`feature-check/projects/cross`, `cross2`) hold the scenarios;
+`bddr validate`, `plan`, `list`, `steps`, `docs` and `report` are exercised on them too.
+
+Result of the final run: **112 passed, 0 failed, 7 skipped** (the 7 skipped are the browser and public-site checks J1-J7,
+which need real browsers and network and are run in the cloud sandbox). Root `npm run verify` is 507/507.
+
+Behaviour confirmed (selected): with serial projects, project `a` finishes before `b` starts and the seed project before
+both; with parallel projects the two overlap but a `@serial` feature, a serial group, `@lock` holders and `@exclusive`
+still never overlap (locks are global across projects, serial chains and groups are per project); `-w`, `--set workers`
+and profiles give the documented peak concurrency; a failing scenario in each project skips only its own hard dependents;
+`--shard` keeps serial chains, groups and dependency chains together and the merged report is complete; `--rerun-failed`
+after merged shards reruns exactly the failed, skipped and quarantined-failed copies and not flaky passes; `onDependencyFailure`,
+outline-family dependencies, group retry and group time budgets are per project; hooks run once per run (BeforeAll/AfterAll)
+and once per feature copy; 600 scenario copies run in about a second in either pool.
+
+Real bugs found and fixed in this round (each with a regression test):
+
+| Finding | Root cause | Fix |
+| --- | --- | --- |
+| Ctrl+C with the process pool crashed the parent with an unhandled `ERR_IPC_CHANNEL_CLOSED` (exit 1, no reports) when a worker was running a step | On interrupt the parent kills the workers, then still sends them a close request; the child was not yet marked dead, so `child.send` failed with an unhandled `error` event | `Lane.request` checks `connected`, uses the send callback and the lane has an `error` listener; the request fails with a worker-crashed error instead |
+| SIGTERM (`docker stop`, CI cancel) killed bddr instantly: no events, no reports, no After hooks, workers left behind | Only SIGINT was handled | SIGTERM is handled like SIGINT (same cleanup and reports) and exits **143** |
+| `--timeout abc` silently became `NaN` and the run went on | `Number(value)` without validation | `--timeout` must be a whole number of milliseconds, otherwise exit 2 |
+| `--set retry=abc` (and typos like `retry.scnario=2`) silently did nothing | A string spread into the retry object and unknown keys were ignored | Unknown `retry.*` options and non-object `retry` are usage errors (exit 2) naming the valid options |
+| `-f nosuchreporter` crashed with a stack trace | The reporter factory error was not a `UsageError` | Reported as a one-line usage error, exit 2 |
+| The same explicit `@id` twice in one file was silently renamed to `id@<line>`, so `@dependsOn:id` bound to the first one only (the same duplicate across two files was already an error) | `assignStableIds` disambiguated every collision | A repeated explicit `@id` in a file is a parse error naming both lines; repeated scenario *names* are still told apart by line |
+| `ctx.from("seed")` in another project said only "no scenario with this id in the plan" | Ids of other projects need the project suffix, and the message did not say so | The message lists the copies that exist: `Copies in other projects need the project suffix: "seed@seed"` |
+
+Notes recorded from the round (no change needed): the `@quarantine` JUnit message carries the failure text, not a reason
+(the tag takes no value); on Ctrl+C every scenario that has not run is reported as skipped with a start and finish event;
+default `@priority` is 0, so `@priority:1` runs after unprioritised ready scenarios.
+

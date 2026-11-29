@@ -133,6 +133,7 @@ class Lane {
       readyReject = rej;
     });
     this.ready.catch(() => undefined);
+    child.on('error', () => undefined); // failures surface through 'exit' and the request callbacks
     child.on('message', (m: ChildMessage) => {
       switch (m.t) {
         case 'event':
@@ -172,7 +173,16 @@ class Lane {
     const id = this.nextId++;
     return new Promise<T>((resolve, reject) => {
       this.pending.set(id, { resolve: resolve as (v: unknown) => void, reject });
-      this.child.send({ ...msg, id });
+      const gone = () => {
+        this.pending.delete(id);
+        reject(new WorkerCrashedError(`worker ${this.workerId} is not running (its channel is closed)`));
+      };
+      // After Ctrl+C / SIGTERM the parent kills the workers and then still asks them to close: the child may be dead
+      // before its 'exit' event arrived. Fail the request instead of letting the IPC error crash the parent.
+      if (!this.child.connected) return gone();
+      this.child.send({ ...msg, id }, (err) => {
+        if (err) gone();
+      });
     });
   }
 }

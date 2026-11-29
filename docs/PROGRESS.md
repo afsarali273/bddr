@@ -631,3 +631,13 @@ extension still builds and bundles cleanly.
 `bddr validate` now reports a broken step in a scenario that the run's filters exclude (e.g. `@wip`) as a warning, not
 an error, so `examples/basic` validates clean. An empty `--shard` still exits 0 and now writes an empty, valid `ndjson`
 events file, so merging per-shard files with `bddr report` needs no special case. Tests added; Sharding page updated.
+
+### 2026-11-29: complete e2e validation, cross-feature edge cases
+
+`feature-check/` (the live harness) moved into the repo and gained 46 cross-feature checks (projects × profiles ×
+dependencies × groups × `@serial` × locks × retries × shards × rerun × pools × signals × odd input). It found and fixed
+seven bugs: Ctrl+C crash with the process pool, no SIGTERM handling (now exit 143), silent `--timeout abc` and
+`--set retry=...`, stack trace for an unknown reporter, a duplicate explicit `@id` in one file silently renamed, and a
+vague `ctx.from()` error across projects. 507 tests green; harness 112 passed, 7 browser/network checks skipped
+off-cloud. Details in docs/FEATURE-VERIFICATION.md.
+

@@ -28,7 +28,7 @@ replaceable adapters. TypeScript first, with Java and Python ports planned (same
 | 8 Python port | pytest-style runner over the same config, events and conformance suite | ⬜ Not started (planned) |
 | Parked | Code-linked Markdown specs; callable scenarios | ⏸ Owner decision: later |
 
-**Health:** `npm run verify` is green: 501 tests (unit, conformance, CLI end to end), plus the offline example projects. Plugin suites: Playwright 18, Selenium 15, axios 10.
+**Health:** `npm run verify` is green: 507 tests (unit, conformance, CLI end to end), plus the offline example projects. Plugin suites: Playwright 18, Selenium 15, axios 10.
 The live `examples/playwright-showcase` project is independently green: **139 scenarios / 569 steps** across 16 feature
 files against The Internet, SauceDemo, TodoMVC, JSONPlaceholder, DummyJSON, Playwright documentation and HTTPBin (not
 part of root verify because it requires network access). The complete live/project audit is in
@@ -134,7 +134,7 @@ scope. Failure semantics (what is skipped and what still runs) are a documented 
 - **Run retry**: `--rerun-failed <events.ndjson>`; `bddr report a.ndjson b.ndjson` merges runs into any report format.
 - **Soft assertions**: `ctx.soft.check()` / `ctx.soft.run()`.
 - **Time budgets**: step/hook timeouts, `@timeout:<dur>` / `scenarioTimeout`, `groups.x.timeout`, and `runTimeout` /
-  `--run-timeout`. Programmatic cancellation and Ctrl+C share `ctx.signal`; Ctrl+C exits 130 after cleanup/report flush.
+  `--run-timeout`. Programmatic cancellation and Ctrl+C share `ctx.signal`; Ctrl+C exits 130 (SIGTERM 143) after cleanup/report flush.
 
 ### 2.10 Logging and reporting
 - Levelled logs (`debug`, `info`, `warn`, `error`) via `ctx.log` or the global `log` (from page objects and API clients, attributed
@@ -172,7 +172,7 @@ scope. Failure semantics (what is skipped and what still runs) are a documented 
   `validation.allowedTagKeys` enables tag governance; `--fail-on-warnings` makes warnings fail CI.
 - `bddr.config.{ts,mts,js,mjs,json}` via `defineConfig`, `profiles`, and `--set path=value` overrides for any option.
 - Commands: `run` (default), `list`, `snippets`, `validate`, `plan`, `report`, `history`. Exit codes: 0 passed, 1 failed,
-  2 usage/config/parse error, 130 interrupted.
+  2 usage/config/parse error, 130 interrupted, 143 terminated (SIGTERM).
 
 ### 2.12 Architecture and quality
 - Packages: `core` (model, parsing, plan, events), `runtime` (registry, executor, scheduler, pool), `reporters`, `cli`.

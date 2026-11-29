@@ -277,7 +277,7 @@ once. Each attempt runs `eachAttempt` step hooks around the body, uses its own c
 | Soft assertions | `ctx.soft.check(cond, msg)`, `ctx.soft.run(fn)`; the step fails at its end with all failures | `createSoftAssert`, `attemptOnce` |
 | Scenario time budget | `@timeout:<dur>` on a scenario / config `scenarioTimeout`; each step's timeout is capped to the time left; after the deadline remaining steps are skipped | `runScenario`, `runStep` |
 | Group time budget | `groups.x.timeout`; starts with the first member of each group attempt, aborts in-flight members and skips queued members | scheduler group budget controllers |
-| Run cancellation/time budget | config `runTimeout`, CLI `--run-timeout`, programmatic `RunRequest.signal`, Ctrl+C → exit 130; exposed as `ctx.signal` | CLI abort controller + abort-aware executor |
+| Run cancellation/time budget | config `runTimeout`, CLI `--run-timeout`, programmatic `RunRequest.signal`, Ctrl+C → exit 130, SIGTERM → exit 143; exposed as `ctx.signal` | CLI abort controller + abort-aware executor |
 | Retry backoff | config `retry.backoff` multiplies `retry.delay` after each scenario failure | `Executor.runNode` |
 | Worker crash retry | config `retry.workerCrash` / `--worker-crash-retry`; a fresh process retries only `WorkerCrashedError` | `Executor.runRemote` + `ProcessPool` |
 

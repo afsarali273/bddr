@@ -108,6 +108,17 @@ describe('parseSpec', () => {
   });
 });
 
+describe('duplicate ids in one file', () => {
+  it('an explicit @id used twice is a parse error naming both lines; a repeated name is still told apart by line', () => {
+    const dup = parseSpec('Feature: X\n  @id:a\n  Scenario: one\n    Given ok\n  @id:a\n  Scenario: two\n    Given ok\n', 'x.feature');
+    expect(dup.errors.map((e) => e.message)).toEqual(['Scenario id "a" is duplicated at x.feature:3, x.feature:6. An explicit @id must be unique']);
+    expect(dup.errors[0]).toMatchObject({ uri: 'x.feature', line: 6 });
+    const same = parseSpec('Feature: X\n  Scenario: same\n    Given ok\n  Scenario: same\n    Given ok\n', 'y.feature');
+    expect(same.errors).toEqual([]);
+    expect(same.scenarios.map((s) => s.id)).toEqual(['y.feature::same', 'y.feature::same@4']);
+  });
+});
+
 describe('tags and selection', () => {
   it('splits key/value tags', () => {
     expect(parseTag('@smoke')).toEqual({ name: '@smoke', key: 'smoke' });

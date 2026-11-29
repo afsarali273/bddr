@@ -220,8 +220,9 @@ function pickleToInstance(pickle: Pickle, feature: FeatureInfo, index: AstIndex,
  * Ids use the scenario's TEMPLATE name (before <placeholder> substitution), so editing a data
  * value never changes a test's id.
  */
-function assignStableIds(instances: ScenarioInstance[], templateNames: Map<ScenarioInstance, string>): void {
+function assignStableIds(instances: ScenarioInstance[], templateNames: Map<ScenarioInstance, string>, errors: ParseErrorInfo[]): void {
   const used = new Map<string, number>();
+  const firstLine = new Map<string, number>();
   for (const inst of instances) {
     const explicit = inst.meta['id'];
     const base = explicit && explicit !== 'true' ? explicit : `${inst.uri}::${slugify(templateNames.get(inst) ?? inst.name)}`;
@@ -230,7 +231,14 @@ function assignStableIds(instances: ScenarioInstance[], templateNames: Map<Scena
         ? `${base}[${inst.example.source}#${inst.example.sourceRow}]`
         : `${base}[${inst.example.index}]`
       : base;
-    if (used.has(id)) id = `${id}@${inst.line}`;
+    if (used.has(id)) {
+      // A repeated scenario name is told apart by its line. A repeated explicit @id is a mistake: dependencies and
+      // results are keyed by it, so (like the same id in two files) it is an error, not a silent rename.
+      if (explicit && explicit !== 'true' && !inst.example) {
+        errors.push({ uri: inst.uri, line: inst.line, message: `Scenario id "${id}" is duplicated at ${inst.uri}:${firstLine.get(id)}, ${inst.uri}:${inst.line}. An explicit @id must be unique` });
+      }
+      id = `${id}@${inst.line}`;
+    } else firstLine.set(id, inst.line);
     used.set(id, (used.get(id) ?? 0) + 1);
     inst.id = id;
   }
@@ -272,7 +280,7 @@ function compileDocument(doc: GherkinDocument, uri: string, newId: () => string,
     if (template !== undefined) templateNames.set(inst, template);
     return inst;
   });
-  assignStableIds(scenarios, templateNames);
+  assignStableIds(scenarios, templateNames, errors);
   return { uri, feature, scenarios, errors };
 }
 

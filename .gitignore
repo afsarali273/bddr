@@ -4,3 +4,4 @@ dist/
 reports/
 .bddr/
 .DS_Store
+feature-check/.work/

@@ -66,4 +66,4 @@ $ npx bddr report reports/events.ndjson reports/events2.ndjson -f html:reports/m
 <tr><td>One group</td><td><code>groups.name.timeout</code></td></tr>
 <tr><td>The whole run</td><td><code>runTimeout</code> or <code>--run-timeout 30m</code></td></tr>
 </tbody></table></div>
-<p>Press <kbd>Ctrl</kbd> + <kbd>C</kbd> once and bddr stops, cleans up, writes the reports and exits with code 130.</p>
+<p>Press <kbd>Ctrl</kbd> + <kbd>C</kbd> once and bddr stops, cleans up, writes the reports and exits with code 130. SIGTERM (what <code>docker stop</code> and CI cancellation send) does the same and exits 143.</p>

@@ -16,6 +16,7 @@ const built = existsSync(bin);
 const dataProject = fileURLToPath(new URL('./fixtures/data-project/', import.meta.url));
 const orchestration = fileURLToPath(new URL('../../../examples/orchestration/', import.meta.url));
 const resilience = fileURLToPath(new URL('../../../examples/resilience/', import.meta.url));
+const signalProject = fileURLToPath(new URL('./fixtures/signal-project/', import.meta.url));
 const rerunProject = fileURLToPath(new URL('./fixtures/rerun-project/', import.meta.url));
 const poolProject = fileURLToPath(new URL('./fixtures/pool-project/', import.meta.url));
 const validateProject = fileURLToPath(new URL('./fixtures/validate-project/', import.meta.url));
@@ -49,6 +50,23 @@ describe.skipIf(!built)('bddr CLI (built)', () => {
     const r = bddr('-t', 'not @green', '-D', 'env=prod', '--name', '^fails$');
     expect(r.code).toBe(0);
     expect(r.out).toContain('1 scenario (1 passed)');
+  });
+
+  it('rejects option values it cannot use instead of silently ignoring them (exit 2)', () => {
+    for (const [args, message] of [
+      [['--timeout', 'abc'], '--timeout expects a whole number of milliseconds'],
+      [['--timeout', '1.5'], '--timeout expects a whole number of milliseconds'],
+      [['-f', 'nosuchreporter'], 'Unknown reporter "nosuchreporter"'],
+      [['--set', 'retry=abc'], 'retry: unknown options'],
+      [['--set', 'retry.scnario=2'], 'retry: unknown option "scnario"'],
+    ] as const) {
+      const r = bddr('run', 'features/mixed.feature:7', ...args);
+      expect(r.code, args.join(' ')).toBe(2);
+      expect(r.err + r.out).toContain(message);
+      expect(r.err, `${args.join(' ')} must not print a stack trace`).not.toMatch(/\n\s+at /);
+    }
+    expect(bddr('run', 'features/mixed.feature:7', '--timeout', '5000').out).toContain('1 scenario');
+    expect(bddr('run', 'features/mixed.feature:7', '--set', 'retry.scenario=1').out).toContain('1 scenario');
   });
 
   it('selects by file:line', () => {
@@ -319,6 +337,31 @@ describe.skipIf(!built)('applySetOverrides', () => {
       expect(code, output).toBe(130);
       expect(output).toContain('Interrupted by SIGINT');
     });
+
+    for (const [signal, exit] of [['SIGINT', 130], ['SIGTERM', 143]] as const) {
+      it(`${signal} while a worker process runs a step: clean stop, events closed, exit ${exit}, no crash`, async () => {
+        const dir = mkdtempSync(join(tmpdir(), 'bddr-signal-'));
+        const events = join(dir, 'e.ndjson');
+        const marker = join(dir, 'started');
+        const child = spawn(process.execPath, [bin, 'run', '-f', `ndjson:${events}`, '-D', `marker=${marker}`], {
+          cwd: signalProject,
+          env: { ...process.env, NO_COLOR: '1' },
+          stdio: ['ignore', 'pipe', 'pipe'],
+        });
+        let output = '';
+        child.stdout.setEncoding('utf8').on('data', (s) => (output += s));
+        child.stderr.setEncoding('utf8').on('data', (s) => (output += s));
+        for (let i = 0; i < 300 && !existsSync(marker); i++) await new Promise((resolve) => setTimeout(resolve, 50)); // a worker is inside the step
+        child.kill(signal);
+        const code = await new Promise<number | null>((resolve) => child.once('close', resolve));
+        expect(code, output).toBe(exit);
+        expect(output).not.toContain('ERR_IPC_CHANNEL_CLOSED');
+        expect(output).toContain(`Interrupted by ${signal}`);
+        const types = readFileSync(events, 'utf8').trim().split('\n').map((l) => (JSON.parse(l) as { type: string }).type);
+        expect(types.at(-1)).toBe('runFinished');
+        rmSync(dir, { recursive: true, force: true });
+      }, 30_000);
+    }
 
     it('a worker that cannot start stops the run with the cause', () => {
       const r = bddrEnv(poolProject, { BDDR_TEST_BREAK_WORKER: '1' }, 'run');

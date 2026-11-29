@@ -1,0 +1,6 @@
+- product: pear
+  qty: 8
+  total: 6.00
+- product: apple
+  qty: 10
+  total: 5.00

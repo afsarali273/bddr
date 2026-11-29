@@ -94,7 +94,8 @@ $ npx bddr plan                      # in what order, with what waits</code></pr
         <tr><td><code>0</code></td><td>Every scenario passed.</td></tr>
         <tr><td><code>1</code></td><td>A scenario failed. With the default strict mode, pending, undefined and ambiguous steps fail the run too.</td></tr>
         <tr><td><code>2</code></td><td>A usage, configuration or parse error. Nothing ran.</td></tr>
-        <tr><td><code>130</code></td><td>Interrupted with <kbd>Ctrl</kbd> + <kbd>C</kbd>, after cleanup and writing the reports.</td></tr>
+        <tr><td><code>130</code></td><td>Interrupted with <kbd>Ctrl</kbd> + <kbd>C</kbd> (SIGINT), after cleanup and writing the reports.</td></tr>
+        <tr><td><code>143</code></td><td>Stopped by SIGTERM (<code>docker stop</code>, a CI cancel), with the same cleanup and reports.</td></tr>
         </tbody></table></div>
 
         <h2 id="paths-on-windows">Paths on Windows</h2>

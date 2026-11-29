@@ -101,8 +101,8 @@ export interface RunRequest {
 export interface RunOutcome {
   success: boolean;
   summary?: RunSummary;
-  /** 0 = passed, 1 = validation/scenarios failed, 2 = usage/config/parse error, 130 = SIGINT. */
-  exitCode: 0 | 1 | 2 | 130;
+  /** 0 = passed, 1 = validation/scenarios failed, 2 = usage/config/parse error, 130 = SIGINT, 143 = SIGTERM. */
+  exitCode: 0 | 1 | 2 | 130 | 143;
   interrupted?: boolean;
   scenarios: ScenarioInstance[];
 }
@@ -156,7 +156,7 @@ async function writeEmptyRunEvents(specs: ReporterSpec[], rootDir: string): Prom
     if (typeof spec !== 'string' && !Array.isArray(spec)) continue;
     const name = typeof spec === 'string' ? spec.split(':')[0] : spec[0];
     if (name !== 'ndjson') continue;
-    const reporter = createReporter(resolveOutputFile(spec, rootDir));
+    const reporter = makeReporter(resolveOutputFile(spec, rootDir));
     const ts = Date.now();
     await reporter.onEvent({ type: 'runStarted', ts, runId: `empty-shard-${ts}`, schemaVersion: EVENT_SCHEMA_VERSION, framework: { name: 'bddr', version: BDDR_VERSION }, runtime: { name: 'node', version: process.version }, dryRun: false });
     await reporter.onEvent({ type: 'runFinished', ts, success: true, summary: { scenarios: { ...zero }, steps: { ...zero }, durationMs: 0 } });
@@ -505,7 +505,7 @@ export async function runBddr(req: RunRequest = {}): Promise<RunOutcome> {
   const reporters =
     req.reporters ??
     [...(opts.reporters ?? ['console']), ...(req.formats ?? [])].map((spec) =>
-      createReporter(withHistory(withLogLevel(resolveOutputFile(spec, rootDir), opts.logLevel), history ? previousRuns : undefined)),
+      makeReporter(withHistory(withLogLevel(resolveOutputFile(spec, rootDir), opts.logLevel), history ? previousRuns : undefined)),
     );
   const bus = new EventBus();
   for (const r of reporters) bus.on((e) => r.onEvent(e));
@@ -533,12 +533,22 @@ export async function runBddr(req: RunRequest = {}): Promise<RunOutcome> {
   else req.signal?.addEventListener('abort', forwardAbort, { once: true });
   const runTimeoutMs = opts.runTimeout !== undefined ? toMs(opts.runTimeout, 'runTimeout') : 0;
   const runTimer = runTimeoutMs > 0 ? setTimeout(() => controller.abort(new TimeoutError('Run', runTimeoutMs)), runTimeoutMs) : undefined;
-  const onSignal = () => {
+  let signalled: 'SIGINT' | 'SIGTERM' | undefined;
+  const onSigint = () => {
+    signalled ??= 'SIGINT';
     interrupted = true;
     controller.abort(new CancellationError('Interrupted by SIGINT'));
     pool?.kill();
   };
-  process.once('SIGINT', onSignal);
+  // CI systems and `docker stop` send SIGTERM: stop the same way (After hooks, reports), exit 143.
+  const onSigterm = () => {
+    signalled ??= 'SIGTERM';
+    interrupted = true;
+    controller.abort(new CancellationError('Interrupted by SIGTERM'));
+    pool?.kill();
+  };
+  process.once('SIGINT', onSigint);
+  process.once('SIGTERM', onSigterm);
   let result;
   try {
     result = await new Executor({
@@ -552,7 +562,8 @@ export async function runBddr(req: RunRequest = {}): Promise<RunOutcome> {
       ...(pool ? { pool } : {}),
     }).execute(plan.nodes.map((n) => n.scenario));
   } finally {
-    process.off('SIGINT', onSignal);
+    process.off('SIGINT', onSigint);
+    process.off('SIGTERM', onSigterm);
     req.signal?.removeEventListener('abort', forwardAbort);
     if (runTimer) clearTimeout(runTimer);
     pool?.kill();
@@ -571,7 +582,7 @@ export async function runBddr(req: RunRequest = {}): Promise<RunOutcome> {
   }
   for (const e of listenerErrors) process.stderr.write(`Reporter error: ${e instanceof Error ? e.stack : String(e)}\n`);
 
-  const exitCode: 0 | 1 | 2 | 130 = interrupted ? 130 : hasParseErrors ? 2 : result.success ? 0 : 1;
+  const exitCode: 0 | 1 | 2 | 130 | 143 = interrupted ? (signalled === 'SIGTERM' ? 143 : 130) : hasParseErrors ? 2 : result.success ? 0 : 1;
   return {
     success: result.success && !hasParseErrors && !interrupted,
     summary: result.summary,
@@ -734,6 +745,16 @@ function resolveOutputFile(spec: ReporterSpec, rootDir: string): ReporterSpec {
   return spec;
 }
 
+/** createReporter, but a mistyped reporter name is a usage error (exit 2, one line), not a crash with a stack. */
+function makeReporter(spec: ReporterSpec): Reporter {
+  try {
+    return createReporter(spec);
+  } catch (e) {
+    if (e instanceof Error && e.message.startsWith('Unknown reporter')) throw new UsageError(e.message);
+    throw e;
+  }
+}
+
 function toMs(v: string | number, name: string): number {
   if (typeof v === 'number') return v;
   try {
@@ -744,6 +765,14 @@ function toMs(v: string | number, name: string): number {
 }
 
 function toRetryOptions(r: NonNullable<BddrOptions['retry']>): RetryOptions {
+  if (typeof r !== 'object' || r === null || Array.isArray(r)) {
+    throw new UsageError(`retry must be an object such as { scenario: 2 } (on the command line: --retry 2 or --set retry.scenario=2), got ${JSON.stringify(r)}`);
+  }
+  const known = ['scenario', 'delay', 'backoff', 'workerCrash', 'on', 'failOnFlaky'];
+  const unknown = Object.keys(r).filter((k) => !known.includes(k));
+  if (unknown.length) {
+    throw new UsageError(`retry: unknown option${unknown.length > 1 ? 's' : ''} ${unknown.map((k) => `"${k}"`).join(', ')}. Use ${known.map((k) => `retry.${k}`).join(', ')} (or --retry <n>)`);
+  }
   const out: RetryOptions = {};
   if (r.scenario !== undefined) {
     if (!Number.isInteger(r.scenario) || r.scenario < 0) throw new UsageError(`retry.scenario must be a whole number >= 0`);
@@ -774,7 +803,7 @@ export async function reportFromEvents(files: string[], formats: ReporterSpec[],
     streams.push(parseNdjson(text));
   }
   const merged = mergeEventStreams(streams);
-  const reporters = (formats.length ? formats : ['console']).map((spec) => createReporter(resolveOutputFile(spec, cwd)));
+  const reporters = (formats.length ? formats : ['console']).map((spec) => makeReporter(resolveOutputFile(spec, cwd)));
   for (const e of merged) for (const r of reporters) await r.onEvent(e);
   for (const r of reporters) await r.close?.();
   const end = merged.at(-1);

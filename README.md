@@ -243,7 +243,7 @@ bddr history --top 10   # flakiest and slowest scenarios
 ```
 
 Paths accept files, folders, globs and `file.feature:LINE`. Exit codes: 0 passed, 1 failed, 2 usage/config/parse error,
-130 interrupted. Long-running user operations can observe `ctx.signal` for cooperative cancellation.
+130 interrupted, 143 terminated (SIGTERM). Long-running user operations can observe `ctx.signal` for cooperative cancellation.
 
 ## Repository layout
 

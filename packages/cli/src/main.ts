@@ -307,7 +307,7 @@ export async function main(argv: string[], signal?: AbortSignal): Promise<number
       ...(values.inspect !== undefined ? { inspect: inspectPort(values.inspect) } : {}),
       ...(values['fail-fast'] ? { failFast: true } : {}),
       ...(noStrict ? { strict: false } : {}),
-      ...(values.timeout ? { stepTimeoutMs: Number(values.timeout) } : {}),
+      ...(values.timeout !== undefined ? { stepTimeoutMs: stepTimeoutMs(values.timeout) } : {}),
       ...(values['run-timeout'] ? { sets: [...(common.sets ?? []), `runTimeout=${values['run-timeout']}`] } : {}),
       ...(workers ? { workers } : {}),
       ...(pool ? { pool: pool as 'inline' | 'process' } : {}),
@@ -421,5 +421,12 @@ function inspectPort(v: string): number | true {
   if (v === '') return true;
   const n = Number(v);
   if (!Number.isInteger(n) || n < 1 || n > 65535) throw new UsageError(`--inspect expects a port number, got "${v}"`);
+  return n;
+}
+
+/** --timeout <ms>: a whole number of milliseconds (0 turns the step timeout off). */
+function stepTimeoutMs(raw: string): number {
+  const n = Number(raw);
+  if (raw.trim() === '' || !Number.isInteger(n) || n < 0) throw new UsageError(`--timeout expects a whole number of milliseconds, got "${raw}" (for durations like 2s use --set scenarioTimeout=2s)`);
   return n;
 }
