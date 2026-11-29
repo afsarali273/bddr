@@ -233,10 +233,9 @@ scenarioRetry, timeout), `defaultMode`, `logLevel`, `retry` (scenario, delay, ba
      via Trusted Publishing, no token needed); the docs use `npm i` and no longer say "Not on npm yet" anywhere.
    - DONE (2026-11-28): removed the `bddr migrate` codemod (and its help text, tests and docs mention) now that the bddx-to-bddr
      migration is long complete and no bddx-era projects remain to migrate.
-   - Screenshots: DONE (2026-11-29) `first-run-terminal.png` and `debug-prompt.png` (now `bddr`, clean 139-pass run). STILL TO DO:
-     `first-project-report.png` still shows a `BDDX:DEBUG` log line (and `data-driven-report.png` is a copy of it), and
-     `report-overview.png` is the 11-22 FAILED run (91.7%, 127 skipped), not a clean pass. Retake them from a clean passing
-     Playwright showcase report on a machine that can launch headless Chromium (not possible from the cloud sandbox).
+   - Screenshots: DONE (2026-11-29). `first-run-terminal.png` and `debug-prompt.png` were retaken by the owner;
+     `first-project-report.png`, `data-driven-report.png` and `report-overview.png` were regenerated from a clean passing
+     Playwright showcase run (139/139, 3 flaky recovered by retry) rendered in real Chrome. No image shows "bddx" any more.
    - DONE (2026-11-28): ran the live Playwright showcase (139/139) and Selenium showcase validation/Firefox smoke. Full
      Selenium Chrome coverage is blocked until ChromeDriver matches the installed Chrome; see
      [FEATURE-VERIFICATION.md](FEATURE-VERIFICATION.md).
