@@ -15,9 +15,21 @@ exports.run = async function () {
   const extension = v.extensions.getExtension('bddr.bddr-vscode');
   const {explorer} = await extension.activate();
   const screen = await require("./screens.cjs").captureHost();
+  if (screen) {
+    await v.commands.executeCommand('workbench.action.quickOpen','>Extensions: Install from VSIX');
+    await screen.shot('install-vsix');
+    await v.commands.executeCommand('workbench.action.closeQuickOpen');
+  }
   const uri = v.Uri.file(path.join(root, 'features', 'checkout.feature'));
   const doc = await v.workspace.openTextDocument(uri);
   const editor = await v.window.showTextDocument(doc);
+  await v.languages.setTextDocumentLanguage(doc,(await v.languages.getLanguages()).includes('cucumber') ? 'cucumber' : 'plaintext');
+  await v.commands.executeCommand('bddr.useGherkin',uri);
+  for(let i=0;i<50 && (await v.workspace.openTextDocument(uri)).languageId!=='gherkin';i++) await new Promise(r=>setTimeout(r,100));
+
+  assert.equal((await v.workspace.openTextDocument(uri)).languageId,'gherkin');
+  assert.equal(v.workspace.getConfiguration('files',uri).get('associations')[root.replaceAll('\\','/')+'/**/*.feature'],'gherkin');
+  console.log('Passed: bddr language mode replaces competing Cucumber document validation');
   const cursor = new v.Position(5, 12);
   editor.selection = new v.Selection(cursor, cursor);
   const refs = await v.commands.executeCommand('vscode.executeDefinitionProvider', uri, cursor);
@@ -32,6 +44,7 @@ exports.run = async function () {
   const lenses = await v.commands.executeCommand('vscode.executeCodeLensProvider', uri);
   assert.ok(lenses.some(l => l.command?.command === 'bddr.runAtCursor'));
   console.log('Passed: activation, tag and step suggestions, decorator navigation, CodeLens');
+  if (screen) { await v.commands.executeCommand('workbench.action.closeSidebar'); await screen.shot('feature-editor'); }
 
   for (const [command, expected] of [['bddr.runAtCursor', 1], ['bddr.runFeature', 1], ['bddr.runSuite', 13]]) {
     const ended = until(done => v.tasks.onDidEndTaskProcess(e => {

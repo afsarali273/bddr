@@ -27,6 +27,9 @@ try {
   await writeFile(workspace, JSON.stringify({ folders:[{name:'Shop',path:project},{name:'Order workflows',path:second}],
     settings:{'workbench.startupEditor':'none','workbench.colorTheme':'Default Dark Modern','telemetry.telemetryLevel':'off',
       'chat.disableAIFeatures':true,'workbench.secondarySideBar.defaultVisibility':'hidden','editor.minimap.enabled':false} }));
+  if (process.env.BDDR_CUCUMBER_EXTENSION) {
+    await cp(process.env.BDDR_CUCUMBER_EXTENSION,join(scratch,'extensions','cucumberopen.cucumber-official'),{recursive:true});
+  }
   const userDir = join(scratch,'user');
   const capture = process.env.BDDR_SCREENSHOTS;
   const child = spawn(process.env.VSCODE_EXECUTABLE || 'code', [

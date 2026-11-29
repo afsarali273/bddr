@@ -2,7 +2,7 @@
   "name": "bddr-vscode",
   "displayName": "bddr",
   "description": "Author Gherkin features, navigate to bddr glue and run or debug scenarios.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "publisher": "bddr",
   "license": "MIT",
@@ -40,11 +40,13 @@
       {
         "id": "gherkin",
         "aliases": [
+          "bddr Gherkin",
           "Gherkin"
         ],
         "extensions": [
           ".feature"
-        ]
+        ],
+        "configuration": "./language-configuration.json"
       }
     ],
     "commands": [
@@ -81,6 +83,11 @@
       {
         "command": "bddr.refresh",
         "title": "Refresh Step Catalogue",
+        "category": "bddr"
+      },
+      {
+        "command": "bddr.useGherkin",
+        "title": "Use bddr Gherkin in This Workspace",
         "category": "bddr"
       }
     ],

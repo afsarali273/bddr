@@ -243,7 +243,7 @@ scenarioRetry, timeout), `defaultMode`, `logLevel`, `retry` (scenario, delay, ba
    - Small fixes: warn when `--shard` meets `@exclusive`; better default for `--results` in `bddr docs`; `AfterWorker` still runs after
      a failed `BeforeWorker` (cascading error).
 2. **Phase 5: the last item**
-   - Verify the packaged extension on Windows and Linux and against the future Java and Python ports. The [TypeScript preview](../extensions/vscode/README.md) supports authoring, navigation, runs and debugging. See the [extension plan](design/vscode.md) for Java and Python.
+   - Verify the packaged extension on Windows and Linux and against the future Java and Python ports. The [VS Code guide](../website/docs/vscode.html) covers installation, examples and troubleshooting. The [TypeScript preview](../extensions/vscode/README.md) supports authoring, navigation, runs and debugging. See the [extension plan](design/vscode.md) for Java and Python.
 3. **Phase 6: ecosystem (remaining)**
    - Plugin API extension points: data loaders, reporters, parameter types, retry analyzers, plan modifiers.
    - HTTP step library (Karate-style JSON matching).

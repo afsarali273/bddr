@@ -35,6 +35,7 @@ window.BDDR_NAV = [
       { title: 'Configuration', href: 'docs/configuration.html', ready: true },
       { title: 'Profiles and --set', href: 'docs/profiles.html', ready: true },
       { title: 'Tags and selection', href: 'docs/tags.html', ready: true },
+      { title: 'VS Code extension', href: 'docs/vscode.html', ready: true },
       { title: 'Debugging and watch mode', href: 'docs/debugging.html', ready: true },
     ],
   },

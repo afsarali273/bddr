@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VS Code extension | bddr</title>
+  <meta name="description" content="Install bddr for VS Code, write features, navigate glue, run projects and examples, debug failures, configure reports, and resolve editor problems.">
+  <link rel="icon" href="../assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/css/theme.css">
+  <script>(function(){var t=null;try{t=localStorage.getItem('bddr-theme')}catch(e){}document.documentElement.setAttribute('data-theme',t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))})()</script>
+</head>
+<body data-root="../">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <button class="icon-button menu-button" type="button" aria-label="Show navigation" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+    <a class="brand" href="../index.html" aria-label="bddr home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="6" width="14" height="5" rx="1.5" fill="var(--accent)"/><rect x="9" y="13.5" width="20" height="5" rx="1.5" fill="currentColor" opacity=".85"/><rect x="5" y="21" width="11" height="5" rx="1.5" fill="currentColor" opacity=".4"/><rect x="18" y="21" width="9" height="5" rx="1.5" fill="var(--accent)"/></svg>
+      <span>bddr</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="getting-started.html">Docs</a>
+      <a href="getting-started.html#plugins">Plugins</a>
+      <a href="https://github.com/afsarali273/bddr">GitHub</a>
+    </nav>
+    <div class="header-tools">
+      <button class="icon-button theme-toggle" type="button" aria-label="Use dark theme">
+        <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="docs-layout">
+    <nav class="sidebar" aria-label="Documentation"></nav>
+
+    <main class="doc" id="main">
+      <article class="doc-content">
+        <p class="breadcrumb"><a href="../index.html">bddr</a> / Running</p>
+        <h1>VS Code extension</h1>
+        <p class="lede">Run a feature from its editor, select one browser project in Testing, and stop at a breakpoint in your glue. The bddr extension uses your project’s runner to resolve steps and execute tests.</p>
+
+<h2 id="install-the-extension">Install the extension</h2>
+        <p>The extension currently ships as a local VSIX preview. Publishing to the Visual Studio Code Marketplace is planned, so users will be able to find and install bddr directly from VS Code’s Extensions view. A publication date has yet to be announced. The examples below use version <code>0.2.1</code>. You need desktop VS Code 1.100 or newer, Node available on its PATH, and a trusted workspace. The project must use a bddr CLI build with the editor bindings and scenario-selection commands. The current repository build includes them.</p>
+        <ol>
+        <li>Build the repository with the commands below.</li>
+        <li>In VS Code, open the Command Palette with <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> on Windows/Linux or <kbd>⌘</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> on macOS.</li>
+        <li>Choose <strong>Extensions: Install from VSIX…</strong> and select <code>extensions/vscode/dist/bddr-vscode-0.2.1.vsix</code>.</li>
+        <li>Open the project folder, for example <code>examples/playwright-showcase</code>. Run <strong>Developer: Reload Window</strong> if you installed an update into an already open window.</li>
+        </ol>
+        <figure class="code-block" data-title="Build and package from the bddr repository root"><pre><code class="lang-bash">npm install
+npm run build
+cd extensions/vscode
+npx @vscode/vsce package --no-dependencies --out dist/bddr-vscode-0.2.1.vsix</code></pre></figure>
+        <p>You can also install through the VS Code command-line launcher. Run this from the repository root if <code>code</code> is on PATH.</p>
+        <figure class="code-block" data-title="Install and check the current VS Code profile"><pre><code class="lang-bash">code --install-extension extensions/vscode/dist/bddr-vscode-0.2.1.vsix --force
+code --list-extensions --show-versions</code></pre></figure>
+        <p>Look for <code>bddr.bddr-vscode@0.2.1</code>. Extensions are installed per VS Code profile. An Extension Development Host uses its own environment, so testing the extension there does not install it into your everyday profile.</p>
+
+        <figure class="shot annotated"><div class="capture"><img src="../assets/img/vscode/install-vsix.png" alt="Actual VS Code Command Palette finding Extensions Install from VSIX"><span class="mark" style="left:27%;top:0%;width:46%;height:13%" aria-hidden="true"></span></div><figcaption>Search for Install from VSIX in the Command Palette, choose the command, then select the packaged extension file.</figcaption></figure>
+
+        <h2 id="start-with-the-offline-example">Start with the offline example</h2>
+        <p>From the repository root, open the sample after installing the extension. This example uses an in-memory wallet and needs no external website.</p>
+        <figure class="code-block" data-title="Open the wallet example"><pre><code class="lang-bash">code examples/basic</code></pre></figure>
+        <p>Create or merge the following setting in <code>examples/basic/.vscode/settings.json</code>. The path is relative to the folder you opened in VS Code. It points the editor at the freshly built CLI.</p>
+        <figure class="code-block" data-title="examples/basic/.vscode/settings.json"><pre><code class="lang-json">{
+  "bddr.cliPath": "../../packages/cli/dist/bin.js",
+  "files.associations": {
+    "*.feature": "gherkin"
+  }
+}</code></pre></figure>
+        <p>Open <code>features/checkout.feature</code>. Choose <strong>bddr: Use bddr Gherkin in This Workspace</strong> from the Command Palette if the language mode still says Cucumber. Place the cursor on <code>When they pay 7.50</code> and use <strong>bddr: Run Scenario at Cursor</strong>. The complete wallet scenario executes, including the preceding funding step.</p>
+        <figure class="shot annotated"><div class="capture"><img src="../assets/img/vscode/feature-editor.png" alt="Actual VS Code feature editor showing the wallet scenario and Run scenario and Debug links"><span class="mark" style="left:1%;top:8%;width:62%;height:18%" aria-hidden="true"></span></div><figcaption>The highlighted feature header and scenario offer Run links. Right-click a step for run and debug commands. The current cursor determines the owning scenario.</figcaption></figure>
+
+        <h2 id="write-features-and-navigate-to-glue">Write features and navigate to glue</h2>
+        <p>Type <code>Given </code>, <code>When </code> or <code>Then </code>, then press <kbd>Ctrl</kbd> + <kbd>Space</kbd> to request suggestions. Tab through parameter placeholders after accepting one. Use values accepted by your custom parameter types. Suggestions display registered Cucumber Expressions, their source file and any tag restriction. Regex definitions are resolved by navigation and diagnostics.</p>
+        <figure class="code-block" data-title="features/checkout.feature"><pre><code class="lang-gherkin">@shop
+Feature: Checkout
+  Scenario: Pay for a basket
+    Given a customer with 20.00 in their wallet
+    When they pay 7.50
+    Then their wallet has 12.50 left
+    And a receipt was issued</code></pre></figure>
+        <p>Press <kbd>F12</kbd> on <code>they pay 7.50</code>, or choose <strong>Go to Definition</strong>. The runner resolves the custom <code>{money}</code> parameter and opens the registered method. Function steps, decorated class steps, regex and tag-scoped definitions use the same matching rules as a run. If multiple definitions match, inspect all offered locations and resolve the ambiguity.</p>
+        <figure class="code-block" data-title="Relevant method in examples/basic/steps/checkout.steps.ts"><pre><code class="lang-ts">@When('they pay {money}')
+pay(cents: number) {
+  this.wallet.pay(cents);
+}</code></pre></figure>
+        <p>Unsaved feature edits participate in navigation and diagnostics. The language server also understands localized Gherkin and Markdown Gherkin in <code>.feature.md</code>. Save glue and config edits before executing tests. Run commands save the active document and then invoke the CLI against files on disk.</p>
+        <figure class="code-block" data-title="Localized feature using the same registered glue"><pre><code class="lang-gherkin"># language: fr
+Fonctionnalité: Paiement
+  Scénario: Acheter
+    Étant donné a customer with 20.00 in their wallet
+    Quand they pay 7.50
+    Alors their wallet has 12.50 left</code></pre></figure>
+        <figure class="code-block" data-title="features/receipt.feature.md"><pre><code class="lang-text"># Feature: Receipt
+
+## Scenario: Pay
+
+* Given a customer with 20.00 in their wallet
+* When they pay 7.50
+* Then a receipt was issued</code></pre></figure>
+        <p>For Markdown Gherkin, follow the framework’s supported <a href="feature-files.html">feature syntax</a>. Set a non-English Markdown dialect through the bddr config’s <code>language</code> option.</p>
+
+        <h3 id="tag-suggestions-and-undefined-steps">Tag suggestions and undefined steps</h3>
+        <p>Type <code>@</code> on a tag line for bddr orchestration, data, retry, Playwright and Selenium tags. Hover over a tag to read its effect. Inline step suggestions change to step modifiers. After <code>@dependsOn:</code>, <code>@requires:</code> or <code>@group:</code>, the editor can offer targets from the project plan.</p>
+        <figure class="code-block" data-title="Scenario defaults and inline step modifiers"><pre><code class="lang-gherkin">@id:export @group:reports @retry:1 @stepTimeout:10s
+Scenario: Wait for an export
+  Given an export job that needs 3 checks
+  Then the export job is done @retry:5 @delay:50ms @backoff:2</code></pre></figure>
+        <p>The steps above are defined in <code>examples/basic/steps/bulk.steps.ts</code>. Read <a href="tags.html">Tags and selection</a> for valid tag positions and <a href="dependencies.html">Dependencies</a> for target syntax. Group names used by configuration dependencies must be declared in the config.</p>
+        <p>A truly undefined step appears in Problems with source <strong>bddr</strong>. Open its lightbulb or Quick Fix menu to copy the suggested glue, or choose <strong>Create a TypeScript glue file for this step</strong>. Save that new file inside a directory covered by the config’s <code>steps</code> glob. The new implementation calls <code>ctx.pending()</code> until you implement it.</p>
+
+        <h2 id="select-tests-in-the-testing-sidebar">Select tests in the Testing sidebar</h2>
+        <p>Open <strong>Testing</strong> using the beaker icon. Expand the config, project and feature. An outline expands into individual example rows. Click its run button to execute that row plus the dependencies bddr pulls in. Suite runs send one CLI invocation per configuration so the framework controls groups, locks, worker slots and project order.</p>
+        <figure class="shot annotated"><div class="capture"><img src="../assets/img/vscode/test-explorer.png" alt="Actual Testing sidebar with sg and uk projects, checkout outline rows and 18 passing results"><span class="mark" style="left:2%;top:5%;width:23%;height:50%" aria-hidden="true"></span></div><figcaption>Expand the highlighted test tree to select a project, feature or row. This real offline run passed 18 scenarios across two projects.</figcaption></figure>
+        <div class="table-wrap"><table><thead><tr><th>Action</th><th>What executes</th></tr></thead><tbody>
+        <tr><td>Run Suite</td><td>The active config and saved run filters.</td></tr>
+        <tr><td>Run Feature</td><td>The current feature, filtered by active settings, plus required dependencies.</td></tr>
+        <tr><td>Run Scenario at Cursor</td><td>The scenario owning the current header, step or example row.</td></tr>
+        <tr><td>Shared Background or outline header</td><td>A picker chooses an owning scenario or source row.</td></tr>
+        <tr><td>Testing row run button</td><td>The exact scenario ID and project copy, plus required dependencies.</td></tr>
+        <tr><td>Testing stop button</td><td>Cancels the run. Inspect output for cleanup and unfinished-test status.</td></tr>
+        </tbody></table></div>
+        <p>External data may generate several cases at the same feature source line. Running that line from the editor selects those rows together. Test Explorer exposes individual compiled IDs for precise selection. Active profile, project and tag filters still apply.</p>
+        <p>Failed attempts, flaky passes, skipped dependents and attachment paths appear in test output. Open a linked attachment to inspect the captured file. Debugging is available through both the editor and the Testing debug profile.</p>
+
+        <h2 id="save-a-run-configuration">Save a run configuration</h2>
+        <p>Choose <strong>bddr: Configure Runs</strong> with a feature open. Select a saved configuration or choose <strong>New configuration…</strong>, enter a name, and fill only the overrides you need. Blank fields defer to the bddr config. The extension stores named configurations in the workspace’s editor state for each bddr config.</p>
+        <figure class="shot annotated"><div class="capture"><img src="../assets/img/vscode/run-configuration.png" alt="Actual bddr configuration form with sg and uk projects, checkout tag, four workers and a plan preview"><span class="mark" style="left:31%;top:30%;width:62%;height:25%" aria-hidden="true"></span><span class="mark" style="left:31%;top:56%;width:62%;height:40%" aria-hidden="true"></span></div><figcaption>Set the project and tag filters, then Preview plan to inspect the effective dependencies. Save and activate applies these values to subsequent runs.</figcaption></figure>
+        <div class="table-wrap"><table><thead><tr><th>Example</th><th>Profile</th><th>Projects</th><th>Tags</th><th>Workers</th></tr></thead><tbody>
+        <tr><td>Showcase API smoke</td><td>api</td><td>blank</td><td><code>@smoke</code></td><td>4</td></tr>
+        <tr><td>Browser checkout</td><td>blank</td><td><code>chromium, firefox</code></td><td><code>@checkout and not @wip</code></td><td>4</td></tr>
+        <tr><td>Offline orchestration screenshot</td><td>blank</td><td><code>sg, uk</code></td><td><code>@checkout</code></td><td>4</td></tr>
+        </tbody></table></div>
+        <p>Names in the Projects field must exist in your config. The screenshot uses an offline orchestration config with <code>sg</code> and <code>uk</code> projects. A glob such as <code>pw-*</code> selects matching project names. Configured tags combine with the entered tag expression using <code>and</code>. Dependencies may bring additional scenarios into the plan.</p>
+        <figure class="code-block" data-title="Example bddr.config.ts with browser projects"><pre><code class="lang-ts">import { defineConfig } from '@bddr/cli';
+import { playwright } from '@bddr/playwright';
+
+export default defineConfig({
+  features: 'features/**/*.feature',
+  steps: ['support/**/*.ts', 'steps/**/*.ts'],
+  workers: 4,
+  projectMode: 'serial',
+  plugins: [playwright()],
+  projects: [
+    { name: 'chromium', use: { playwright: { browser: 'chromium' } } },
+    { name: 'firefox', use: { playwright: { browser: 'firefox' } } },
+  ],
+  reporters: ['console', 'html:reports/report.html', 'ndjson:reports/events.ndjson'],
+  profiles: { smoke: { tags: '@smoke' } },
+});</code></pre></figure>
+        <p>Install both browser binaries for that example with <code>npx playwright install chromium firefox</code>. Projects execute sequentially by default while scenarios can run in parallel within a project. See <a href="projects.html">Projects</a> and <a href="groups.html">Groups</a> for scheduler behavior.</p>
+
+        <h2 id="debug-typescript-glue">Debug TypeScript glue</h2>
+        <ol><li>Use Go to Definition from a feature step.</li><li>Click the gutter beside an executable statement to set a breakpoint.</li><li>Return to the feature and choose <strong>Debug Scenario at Cursor</strong>, or use the Testing debug button.</li><li>When execution pauses, inspect Variables and Call Stack, step through the method, then Continue.</li></ol>
+        <figure class="shot annotated"><div class="capture"><img src="../assets/img/vscode/glue-breakpoint.png" alt="Actual Node debugger stopped on this.wallet.pay(cents) in TypeScript with Variables and Call Stack visible"><span class="mark" style="left:25%;top:34%;width:72%;height:10%" aria-hidden="true"></span><span class="mark" style="left:3%;top:8%;width:21%;height:70%" aria-hidden="true"></span></div><figcaption>The yellow execution line is the original TypeScript statement. The highlighted sidebar provides local variables and the call stack.</figcaption></figure>
+        <p>The launch uses bddr’s <code>--debug</code> mode and the Node debugger. It uses one worker in the inline pool and disables normal retry and time-budget settings for debugging. If a step fails, the integrated terminal also offers bddr’s interactive failure prompt. See <a href="debugging.html">Debugging</a> for its commands.</p>
+
+        <h2 id="find-generated-reports">Find generated reports</h2>
+        <p>Extension runs use the project’s configured reporters and selected profile. In <code>playwright-showcase</code>, default runs write the files below. Output paths resolve relative to the bddr config directory. A scenario-only run replaces these files with the selected run’s output. Concurrent launches using the same output paths can overwrite each other, so let a run finish before starting another against those files.</p>
+        <figure class="code-block" data-title="Reporter settings in bddr.config.ts"><pre><code class="lang-ts">reporters: [
+  'console',
+  ['html', { outputFile: 'reports/report.html', title: 'bddr + Playwright showcase' }],
+  ['junit', { outputFile: 'reports/junit.xml' }],
+  ['ndjson', { outputFile: 'reports/events.ndjson' }],
+],</code></pre></figure>
+        <p>Open <code>reports/report.html</code> in a browser for steps, logs, artifacts, attempts and the execution views. The showcase’s <code>ci</code> profile enables progress, JUnit and NDJSON reporters. Select a profile with HTML enabled when you want that report. Test Explorer also creates a temporary event stream to receive live results.</p>
+
+        <h2 id="workspace-and-language-settings">Workspace and language settings</h2>
+        <div class="table-wrap"><table><thead><tr><th>Setting</th><th>Purpose</th></tr></thead><tbody>
+        <tr><td><code>bddr.cliPath</code></td><td>Path to the Node CLI entry, absolute or relative to the open workspace folder.</td></tr>
+        <tr><td><code>bddr.config</code></td><td>Choose a config relative to the workspace folder. Otherwise the extension searches from the active file up to that folder.</td></tr>
+        <tr><td><code>bddr.runtime</code></td><td><code>typescript</code> by default. Java and Python select configurable native adapters.</td></tr>
+        <tr><td><code>bddr.command</code></td><td>Executable and argument array for a native runner.</td></tr>
+        <tr><td><code>bddr.debugLaunch</code></td><td>Native Java or Python debugger launch settings.</td></tr>
+        </tbody></table></div>
+        <p>In a multi-root workspace, each folder can select its own CLI and config. The Gherkin mode command records a folder-specific pattern in workspace settings because VS Code requires workspace scope for file associations.</p>
+        <p>Java and Python launch adapters are prepared for the future ports. Their end-to-end runner and breakpoint verification is pending those implementations. Native ports must provide the same catalogue, bindings, validation, plan, scenario selection and event protocol.</p>
+
+        <h2 id="troubleshoot-the-editor">Troubleshoot the editor</h2>
+        <div class="table-wrap"><table><thead><tr><th>Symptom</th><th>Check and fix</th></tr></thead><tbody>
+        <tr><td>No bddr commands or test tree</td><td>Verify the extension is installed and enabled in the current profile. Open a local project folder and feature. Check workspace trust, then Reload Window.</td></tr>
+        <tr><td>Every defined step is yellow</td><td>Check the Problems source. Choose <strong>bddr: Use bddr Gherkin in This Workspace</strong> if Cucumber is validating bddr glue independently. The status bar should show bddr Gherkin. Cucumber can remain installed for other workspaces.</td></tr>
+        <tr><td>Undefined step from bddr</td><td>Check the config’s steps glob, imports, registered pattern and tag scope. Use the CLI validation command below. Implement the step or correct the text.</td></tr>
+        <tr><td>Unsupported --bindings or --scenario-id</td><td>The project resolved an older CLI. Build the current checkout and set <code>bddr.cliPath</code> to its <code>packages/cli/dist/bin.js</code>.</td></tr>
+        <tr><td>Cannot find bddr or Node</td><td>Install the project dependencies, build the CLI if using this repo, and ensure Node is visible to VS Code. Restart VS Code after changing PATH.</td></tr>
+        <tr><td>Wrong config or no tests selected</td><td>Check the active workspace folder, <code>bddr.config</code>, selected named run configuration, profile and tag filters. Preview plan. Set project names to those declared in the config.</td></tr>
+        <tr><td>New steps do not appear</td><td>Save their files and run <strong>bddr: Refresh Step Catalogue</strong>. Check <strong>Output → bddr</strong> for registration or import errors.</td></tr>
+        <tr><td>Breakpoint is unbound</td><td>Set it on an executable TypeScript line. Launch the scenario using the extension’s debug command and verify the active CLI path. Review the Debug Console and integrated terminal.</td></tr>
+        <tr><td>Browser executable missing</td><td>Install the project’s Playwright browser binaries. Remote execution also needs the configured credentials and endpoint.</td></tr>
+        <tr><td>HTML report did not update</td><td>Check whether this run’s profile enables HTML. Wait for completion and open the report under that config directory. Configuration errors can stop execution before reporters start.</td></tr>
+        </tbody></table></div>
+        <figure class="code-block" data-title="Diagnose from the project folder"><pre><code class="lang-bash">node /absolute/path/to/BDD_Framework/packages/cli/dist/bin.js steps --json
+node /absolute/path/to/BDD_Framework/packages/cli/dist/bin.js validate features/dummyjson/products.feature --json
+node /absolute/path/to/BDD_Framework/packages/cli/dist/bin.js plan --plan-format json</code></pre></figure>
+        <p>Replace the absolute path with your checkout location. Config and support code are loaded to discover definitions, so resolve their import errors first. A successful CLI validation with warnings only from a different Problems source points to that extension’s independent configuration.</p>
+
+        <h2 id="verify-or-develop-the-extension">Verify or develop the extension</h2>
+        <p>Open <code>extensions/vscode</code> in VS Code and press <kbd>F5</kbd> to launch the included development configuration. From the repository root, the host command below exercises navigation, actual run selection, retries, cancellation, unsaved French features, Markdown and a TypeScript breakpoint. Setting a screenshot directory also exercises the configuration form and captures the real VS Code views used in this guide.</p>
+        <figure class="code-block" data-title="Extension host verification"><pre><code class="lang-bash">npm run build
+npm run test:host --workspace bddr-vscode</code></pre></figure>
+        <p>Set <code>VSCODE_EXECUTABLE</code> to the VS Code executable if <code>code</code> is unavailable on PATH. Set <code>BDDR_SCREENSHOTS</code> to an absolute directory for captures. Optionally set <code>BDDR_CUCUMBER_EXTENSION</code> to an installed Cucumber extension directory to exercise coexistence in the isolated host. These captures were taken on macOS with the offline wallet and orchestration examples.</p>
+        <style>
+        .annotated .capture{position:relative}.annotated .capture img{display:block;width:100%}.annotated .mark{position:absolute;border:3px solid #ffb020;border-radius:6px;box-shadow:0 0 0 1px #101825;pointer-events:none}.annotated figcaption{line-height:1.6}
+        </style>
+
+        <nav class="pager" aria-label="Previous and next page"></nav>
+      </article>
+    </main>
+
+    <aside class="toc" aria-label="On this page"></aside>
+  </div>
+
+  <script src="../assets/js/nav.js"></script>
+  <script src="../assets/js/site.js"></script>
+</body>
+</html>

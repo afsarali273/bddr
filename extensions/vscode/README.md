@@ -1,5 +1,7 @@
 # bddr for VS Code
 
+The complete guide with installation, examples, annotated screenshots and troubleshooting is in [website/docs/vscode.html](../../website/docs/vscode.html).
+
 Write a Gherkin feature, jump from a step to its glue, and run the scenario or the entire bddr suite from VS Code. This preview supports the TypeScript runner.
 
 ## Try the offline demo
@@ -9,6 +11,8 @@ Write a Gherkin feature, jump from a step to its glue, and run the scenario or t
 3. Open `features/checkout.feature`. On `When they pay 7.50`, press **F12**. VS Code opens the registered `@When` in `steps/checkout.steps.ts`; the runner resolves the custom `{money}` parameter.
 4. Right-click that step and choose **Run Scenario at Cursor**. The task terminal shows one scenario, including its setup steps. Choose **bddr: Run Suite** from the Command Palette to run the complete configuration.
 5. Set a breakpoint on `this.wallet.pay(cents)` in the glue, then return to the step and choose **Debug Scenario at Cursor**. Use VS Code to inspect variables and continue. The launch uses bddr's interactive `--debug` mode in an integrated terminal, including its failure prompt.
+
+Publishing to the Visual Studio Code Marketplace is planned. A publication date has yet to be announced.
 
 For a local install, choose **Extensions: Install from VSIX…** and select the packaged preview. To build your own package, run `npx @vscode/vsce package --no-dependencies` in this directory after building the repository. Open your bddr project in a trusted workspace with Node available on PATH. Navigation and run-at-cursor require the CLI build from this change. When trying the extension in a project with an older installed CLI, set the folder setting `bddr.cliPath` to the absolute path of this checkout's built `packages/cli/dist/bin.js`.
 
@@ -55,3 +59,9 @@ Set `BDDR_SCREENSHOTS` to an absolute output directory to capture the three view
 The language server reads unsaved feature text over stdin, including Markdown Gherkin in `.feature.md`. Step completion follows the Gherkin dialect. Type `@dependsOn:` or `@requires:` for targets from the project plan. Undefined steps have quick fixes for copying glue or creating a TypeScript step file. Runs use saved files.
 
 For a future native port, set **bddr.runtime** to **java** or **python**, and **bddr.command** to its executable and arguments. For Python, supply the port interpreter and module in the command array and the corresponding interpreter and module in **bddr.debugLaunch**. For Java, supply the JVM command and classpath and set **mainClass** and **classPaths** in **bddr.debugLaunch**. Each port must implement the catalogue, bindings, validation, plan, exact scenario selection and NDJSON event contract. End-to-end native verification awaits those runners.
+
+## Cucumber extension compatibility
+
+Use **bddr: Use bddr Gherkin in This Workspace** when another extension reports defined bddr steps as undefined. This sets the workspace's `files.associations` to `gherkin` for feature files in the selected folder and switches already open features to **bddr Gherkin**. The Cucumber extension can remain installed for other projects.
+
+bddr resolves definitions through the runner registry, including decorators, custom parameter types, scoped definitions, expanded example rows and inline step modifiers. The language server supplies diagnostics and quick fixes. Syntax highlighting uses Cucumber's published Gherkin dialects. General Gherkin editing features can be expanded independently as needed.

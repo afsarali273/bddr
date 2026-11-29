@@ -1,3 +1,6 @@
 {
-  "bddr.cliPath": "../../packages/cli/dist/bin.js"
+  "bddr.cliPath": "../../packages/cli/dist/bin.js",
+  "files.associations": {
+    "*.feature": "gherkin"
+  }
 }

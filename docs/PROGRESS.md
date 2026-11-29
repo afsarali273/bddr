@@ -586,3 +586,18 @@ defaults Chrome/Edge `prefs` to disable the password manager and leak-detection 
 `npm run verify`: 501/501. Playwright 18/18, Selenium 15/15 (new prefs-default test), axios 10/10. Two gaps were left
 open as owner decisions rather than fixed: `bddr validate` doesn't respect a run's tag filter, and an empty shard
 writes no events file (pre-existing, documented).
+
+### 2026-11-29: Gherkin diagnostics coexistence
+
+- The showcase's DummyJSON products feature validates with zero bddr errors. Cucumber's independent source scanner
+  also attached to the feature and used different glue discovery rules.
+- Added a folder-scoped command to select bddr Gherkin, including already open documents. Applied the association
+  to playwright-showcase. Added comment, quote and folding configuration to the owned Gherkin language.
+- Native Gherkin parsing continues to use Cucumber libraries. Runtime matching remains authoritative for editor diagnostics.
+
+- Coexistence host checks passed with Cucumber 1.12.1 installed. Multi-root workspaces use a folder-specific absolute glob in workspace settings because VS Code restricts files.associations to workspace scope. Root verification passed 501 tests.
+
+### 2026-11-29: VS Code HTML user guide
+
+- Added website/docs/vscode.html with installation, CLI compatibility, offline examples, navigation, tags, Test Explorer, named configurations, debugging, reports and troubleshooting. Linked it in the site sidebar and extension README.
+- Captured five real VS Code views in an isolated host and highlighted controls with HTML overlays. Verified desktop/mobile layout and local links. Root verification passed 501 tests; the host exercised Cucumber coexistence and run/debug workflows.

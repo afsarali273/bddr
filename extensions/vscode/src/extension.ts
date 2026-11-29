@@ -54,6 +54,25 @@ export async function activate(context: vscode.ExtensionContext) {
     workspace.onDidSaveTextDocument(doc => invalidate(doc.uri)),
     workspace.onDidChangeConfiguration(e => { if (e.affectsConfiguration('bddr')) refresh(); }));
 
+  disposable.push(commands.registerCommand('bddr.useGherkin', async (resource?: vscode.Uri) => {
+    try {
+      const folder = resource && workspace.getWorkspaceFolder(resource) || window.activeTextEditor && workspace.getWorkspaceFolder(window.activeTextEditor.document.uri)
+        || (workspace.workspaceFolders?.length === 1 ? workspace.workspaceFolders[0] : await window.showWorkspaceFolderPick());
+      if (!folder) return;
+      const files = workspace.getConfiguration('files',folder.uri);
+      const associations = files.get<Record<string,string>>('associations', {});
+      const pattern = workspace.workspaceFile ? folder.uri.fsPath.replaceAll('\\','/') + '/**/*.feature' : '*.feature';
+      await files.update('associations', { ...associations, [pattern]:'gherkin' }, vscode.ConfigurationTarget.Workspace);
+      for (const doc of workspace.textDocuments) {
+        if (doc.uri.scheme === 'file' && doc.fileName.endsWith('.feature')
+          && workspace.getWorkspaceFolder(doc.uri)?.uri.toString() === folder.uri.toString() && doc.languageId !== 'gherkin') {
+          await vscode.languages.setTextDocumentLanguage(doc,'gherkin');
+        }
+      }
+      void window.showInformationMessage('bddr Gherkin enabled for ' + folder.name + '. Step validation uses the bddr registry.');
+    } catch (error) { log.appendLine(String(error)); throw error; }
+  }));
+
   const explorer = installExplorer(context,project);
   const client = new LanguageClient('bddrLanguage','bddr Language Server',
     { module:join(context.extensionPath,'dist','server.cjs'),transport:TransportKind.ipc },
