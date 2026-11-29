@@ -15,11 +15,11 @@
     "verify": "npm run build && npm run validate && npm test"
   },
   "dependencies": {
-    "@bddr/cli": "^0.1.1",
-    "@bddr/core": "^0.1.1",
-    "@bddr/reporters": "^0.1.1",
-    "@bddr/runtime": "^0.1.1",
-    "@bddr/selenium": "^0.1.1",
+    "@bddr/cli": "^0.2.0",
+    "@bddr/core": "^0.2.0",
+    "@bddr/reporters": "^0.2.0",
+    "@bddr/runtime": "^0.2.0",
+    "@bddr/selenium": "^0.2.0",
     "selenium-webdriver": "^4.27.0"
   },
   "devDependencies": {

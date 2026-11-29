@@ -63,7 +63,7 @@ The project examples use local `file:` package links. Before rebuilding `plugins
 selection therefore silently used the default Chrome configuration. Rebuilding each plugin and refreshing the example
 install made the project runs behave correctly.
 
-The published `@bddr/*` `0.1.1` packages used by the showcase examples still expose the older plugin `dist` shape. This
+(Resolved by the 0.2.0 release, 2026-11-29.) The `0.1.1` packages the showcase examples used exposed the older plugin `dist` shape. This
 should be resolved by rebuilding and publishing the project-support release before treating projects as a consumer-ready
 feature.
 

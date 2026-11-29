@@ -641,3 +641,10 @@ seven bugs: Ctrl+C crash with the process pool, no SIGTERM handling (now exit 14
 vague `ctx.from()` error across projects. 507 tests green; harness 112 passed, 7 browser/network checks skipped
 off-cloud. Details in docs/FEATURE-VERIFICATION.md.
 
+## 2026-11-29: release 0.2.0
+- Published all seven `@bddr/*` packages at 0.2.0 (projects, serial features, remote browsers, step catalogue, Ctrl+C and SIGTERM handling,
+  validation fixes). The `v0.2.0` tag run of `release.yml` failed partway, so the remaining packages were published from a local machine
+  with `scripts/publish-all.sh`; Trusted Publisher entries must exist for every package before the next tag release.
+- Added `CHANGELOG.md`, `docs/TESTING.md` and `docs/RELEASING.md`; conformance grew from 10 to 18 features.
+- Examples now depend on `^0.2.0` and their lockfiles were regenerated.
+

@@ -14,7 +14,7 @@ export default defineConfig({
       windowSize: { width: 1440, height: 900 },
       pageLoadTimeoutMs: 30_000,
       waitTimeoutMs: 10_000,
-      // The installed @bddr/selenium (npm 0.1.1) predates the plugin's own default prefs, so set them here:
+      // @bddr/selenium 0.2.0 sets these by default; they are repeated here so the showcase stays explicit:
       // without them Chrome's "password found in a data breach" dialog can steal the click right after login.
       capabilities: {
         'goog:chromeOptions': {
