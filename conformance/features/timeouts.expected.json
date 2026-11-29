@@ -1,0 +1,7 @@
+{
+  "config": { "workers": 3 },
+  "executor": { "stepTimeoutMs": 200 },
+  "scenarios": { "step-timeout": "failed", "scenario-timeout": "failed", "fast": "passed" },
+  "success": false,
+  "errors": { "step-timeout": "timed out after 200 ms", "scenario-timeout": "time budget 200 ms" }
+}

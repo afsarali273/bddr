@@ -1,0 +1,8 @@
+{
+  "config": { "workers": 5, "groups": { "serialg": { "mode": "serial" }, "capped": { "mode": "parallel", "workers": 2 } } },
+  "success": true,
+  "neverOverlap": [["s1", "s2", "s3"]],
+  "maxConcurrencyOf": [{ "ids": ["c1", "c2", "c3", "c4"], "max": 2 }],
+  "mustOverlap": [["f1", "f2"], ["c1", "c2"]],
+  "maxConcurrency": 5
+}

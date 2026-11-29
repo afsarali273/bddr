@@ -1,0 +1,7 @@
+{
+  "config": { "workers": 1, "groups": { "flow": { "mode": "serial", "retry": 1, "retryMembers": "failed" } } },
+  "scenarios": { "steady": "passed", "wobbly": "passed" },
+  "trace": ["steady", "execution 1", "execution 2"],
+  "success": true,
+  "attempts": { "steady": 1, "wobbly": 2 }
+}

@@ -1,0 +1,8 @@
+{
+  "config": { "workers": 1 },
+  "scenarios": { "q": "failed", "after-q": "skipped", "fl": "passed", "after-fl": "passed" },
+  "trace": ["scenario attempt 1", "scenario attempt 2", "after flaky"],
+  "success": true,
+  "summary": { "flaky": 1, "quarantined": 1, "retried": 1 },
+  "attempts": { "fl": 2, "q": 1 }
+}

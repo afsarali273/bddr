@@ -1,0 +1,9 @@
+{
+  "config": { "workers": 4 },
+  "scenarios": { "one": "passed", "two": "failed", "three": "passed", "hard": "skipped", "four": "passed" },
+  "trace": ["scenario attempt 1", "scenario attempt 2"],
+  "success": false,
+  "attempts": { "three": 2 },
+  "order": [["one", "two"], ["two", "three"], ["three", "hard"], ["hard", "four"]],
+  "neverOverlap": [["one", "two", "three", "four"]]
+}

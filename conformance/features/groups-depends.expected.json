@@ -1,0 +1,15 @@
+{
+  "config": {
+    "workers": 4,
+    "groups": {
+      "first": {},
+      "second": { "dependsOn": ["first"] },
+      "broken": {},
+      "after-broken": { "dependsOn": ["broken"] },
+      "tolerates-broken": { "dependsOn": ["broken"], "onDependencyFailure": "run" }
+    }
+  },
+  "scenarios": { "ok1": "passed", "ok2": "passed", "bad": "failed", "skipped": "skipped", "tolerant": "passed" },
+  "success": false,
+  "order": [["ok1", "ok2"], ["bad", "skipped"], ["bad", "tolerant"]]
+}

@@ -1,0 +1,7 @@
+{
+  "config": { "workers": 4 },
+  "success": true,
+  "neverOverlap": [["l1", "l2", "l3"]],
+  "mustOverlap": [["l1", "free"]],
+  "exclusive": ["alone"]
+}

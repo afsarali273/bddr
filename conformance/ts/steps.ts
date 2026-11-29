@@ -33,6 +33,14 @@ export function registerConformanceSteps(r: SupportRegistry, trace: string[]): v
     trace.push(`repetition ${ctx.step!.attempt}`);
     if (ctx.step!.attempt === n) throw new Error(`repetition ${n} fails`);
   });
+  // Counts executions of the scenario within this run (group retries re-execute without changing the scenario attempt).
+  const executions = new Map<string, number>();
+  r.defineStep('a step that passes on execution {int}', (ctx: StepContext, n: number) => {
+    const k = (executions.get(ctx.scenario.id) ?? 0) + 1;
+    executions.set(ctx.scenario.id, k);
+    trace.push(`execution ${k}`);
+    if (k < n) throw new Error(`execution ${k} < ${n}`);
+  });
   r.defineStep('a step that sleeps {int} ms', (_ctx: StepContext, ms: number) => new Promise((res) => setTimeout(res, ms)));
 
   r.defineHook('feature', 'before', { tags: '@trace-hooks' }, () => void trace.push('beforeFeature'));
