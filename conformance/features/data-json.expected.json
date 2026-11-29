@@ -1,0 +1,5 @@
+{
+  "scenarios": { "data-json.feature::user-user[users.json#data.items#1]": "passed", "data-json.feature::user-user[users.json#data.items#2]": "passed" },
+  "trace": ["ann is admin", "bob is user"],
+  "success": true
+}

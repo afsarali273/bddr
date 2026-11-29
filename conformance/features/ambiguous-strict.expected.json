@@ -1,0 +1,5 @@
+{
+  "scenarios": { "ambiguous-strict.feature::ambiguous": "ambiguous" },
+  "steps": { "ambiguous-strict.feature::ambiguous": ["passed", "ambiguous", "skipped"] },
+  "success": false
+}

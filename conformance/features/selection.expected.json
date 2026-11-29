@@ -1,0 +1,6 @@
+{
+  "select": "@smoke and not @wip",
+  "scenarios": { "base": "passed", "selection.feature::smoke": "passed" },
+  "trace": ["base", "smoke"],
+  "success": true
+}

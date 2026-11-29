@@ -43,6 +43,45 @@ export function registerConformanceSteps(r: SupportRegistry, trace: string[]): v
   });
   r.defineStep('a step that sleeps {int} ms', (_ctx: StepContext, ms: number) => new Promise((res) => setTimeout(res, ms)));
 
+  // Ambiguous on purpose: two definitions match the same text.
+  r.defineStep('an ambiguous step', () => {});
+  r.defineStep(/^an ambiguous (step)$/, () => {});
+  r.defineStep('a step that fails with {string}', (_ctx: StepContext, message: string) => {
+    throw new Error(message);
+  });
+  r.defineStep('I export {string} as {string}', (ctx: StepContext, value: string, key: string) => ctx.export(key, value));
+  r.defineStep('I record {string} exported by {string}', (ctx: StepContext, key: string, id: string) => {
+    const view = ctx.from(id);
+    trace.push(`${key}=${view.has(key) ? String(view.get(key)) : '<none>'}`);
+  });
+  r.defineStep('I record the scenario id', (ctx: StepContext) => void trace.push(ctx.scenario.id));
+  r.defineStep('a soft check fails with {string}', (ctx: StepContext, message: string) => ctx.soft.check(false, message));
+  r.defineStep('a step that records its start and end after {int} ms', async (ctx: StepContext, ms: number) => {
+    trace.push(`start ${ctx.step!.attempt}`);
+    await new Promise((res) => setTimeout(res, ms));
+    trace.push(`end ${ctx.step!.attempt}`);
+  });
+  // Typed parameters: record the value and its type, so every port converts the same way.
+  r.defineParameterType({ name: 'colour', regexp: /red|green|blue/, transformer: (s: string) => s.toUpperCase() });
+  r.defineStep('I record the int {int}', (_ctx: StepContext, n: number) => void trace.push(`int ${n} ${Number.isInteger(n)}`));
+  r.defineStep('I record the float {float}', (_ctx: StepContext, n: number) => void trace.push(`float ${n}`));
+  r.defineStep('I record the word {word}', (_ctx: StepContext, w: string) => void trace.push(`word ${w}`));
+  r.defineStep('I record the colour {colour}', (_ctx: StepContext, c: string) => void trace.push(`colour ${c}`));
+  r.defineStep(/^I record the regex capture (\d+)-(\w+)$/, (_ctx: StepContext, a: string, b: string) => void trace.push(`regex ${a} ${b}`));
+  r.defineStep('I record the table hashes', (_ctx: StepContext, table: DataTable) => {
+    trace.push(table.hashes().map((h) => Object.entries(h).map(([k, v]) => `${k}=${v}`).join(',')).join(';'));
+  });
+  r.defineStep('I record the table rows hash', (_ctx: StepContext, table: DataTable) => {
+    trace.push(Object.entries(table.rowsHash()).map(([k, v]) => `${k}=${v}`).join(','));
+  });
+  r.defineStep('I record the table raw', (_ctx: StepContext, table: DataTable) => void trace.push(table.raw().map((r) => r.join('|')).join(';')));
+
+  r.defineHook('scenario', 'after', { tags: '@fail-after' }, () => {
+    throw new Error('after failed');
+  });
+  r.defineHook('scenario', 'before', { tags: '@skip-before' }, (ctx) => ctx.skip('skipped by hook'));
+  r.defineHook('rule', 'before', { tags: '@trace-hooks' }, () => void trace.push('beforeRule'));
+  r.defineHook('rule', 'after', { tags: '@trace-hooks' }, () => void trace.push('afterRule'));
   r.defineHook('feature', 'before', { tags: '@trace-hooks' }, () => void trace.push('beforeFeature'));
   r.defineHook('feature', 'after', { tags: '@trace-hooks' }, () => void trace.push('afterFeature'));
   r.defineHook('scenario', 'before', { tags: '@trace-hooks' }, (ctx) => void trace.push(`before ${ctx.scenario.name}`));

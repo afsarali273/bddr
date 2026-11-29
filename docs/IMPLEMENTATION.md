@@ -72,7 +72,8 @@ suffix (`specParserFor`); the CLI's folder globs come from `specFileGlobSuffix()
 - Otherwise `<uri>::<slug(template name)>` (+ the same suffixes). The TEMPLATE name is the name before
   `<placeholder>` substitution, so changing data values never changes ids. `<dataRow>` is the row's number in the
   source file (header excluded) BEFORE filtering, so filters never renumber.
-- Collisions within a file get `@<line>` appended.
+- Collisions within a file: the first scenario keeps the plain id, every later one gets `@<line>` appended (so adding a
+  duplicate never renames an existing scenario).
 - URIs are POSIX paths relative to the config folder (rootDir).
 
 **Tags**: `@key:value` and `@key=value` split at the first `:` or `=`. `meta` maps key → value (`'true'` for

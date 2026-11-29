@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { EventBus, buildPlan, createFileDataLoader, parseSpecAsync, type BddrEvent, type PlanOptions, type Status } from '@bddr/core';
+import { EventBus, buildPlan, createFileDataLoader, parseSpecAsync, selectScenarios, type BddrEvent, type PlanOptions, type Status } from '@bddr/core';
 import { Executor, SupportRegistry } from '@bddr/runtime';
 import { registerConformanceSteps } from './steps.js';
 
@@ -16,9 +16,26 @@ interface Expected {
   scenarios?: Record<string, Status>;
   steps?: Record<string, Status[]>;
   trace?: string[];
+  /** The same strings as the trace, in any order (for parallel runs). */
+  traceUnordered?: string[];
   success?: boolean;
-  /** Executor options (stepTimeoutMs, scenarioTimeoutMs). */
-  executor?: { stepTimeoutMs?: number; scenarioTimeoutMs?: number };
+  /** Executor options: default step/scenario time budgets, run-level retry policy, strict mode, fail-fast, run params. */
+  executor?: {
+    stepTimeoutMs?: number;
+    scenarioTimeoutMs?: number;
+    retry?: { scenario?: number; on?: string[]; failOnFlaky?: boolean };
+    strict?: boolean;
+    failFast?: boolean;
+    params?: Record<string, string>;
+  };
+  /** Tag expression: only these scenarios are selected (their dependencies are pulled in unless config.withDeps is false). */
+  select?: string;
+  /** Each text must appear in a spec parse error. When set, nothing runs. */
+  specErrors?: string[];
+  /** Each text must appear in a plan error. When set, nothing runs. */
+  planErrors?: string[];
+  /** Gherkin language for files without a `# language:` header. */
+  language?: string;
   /** Ordering and concurrency, judged from the event timestamps (see README "Timing constraints"). */
   order?: string[][];
   neverOverlap?: string[][];
@@ -43,25 +60,63 @@ function peak(spans: Span[]): number {
   return max;
 }
 
-const features = readdirSync(dir).filter((f) => f.endsWith('.feature'));
+// A test is either <name>.feature + <name>.expected.json, or a folder <name>/ holding several .feature files and
+// expected.json (for contracts across files, such as @requires). Inside a folder, spec URIs are relative to the folder.
+const tests: Array<{ name: string; root: string; files: string[]; expected: string }> = [
+  ...readdirSync(dir)
+    .filter((f) => f.endsWith('.feature'))
+    .map((f) => ({ name: f, root: dir, files: [f], expected: join(dir, f.replace(/\.feature$/, '.expected.json')) })),
+  ...readdirSync(dir, { withFileTypes: true })
+    .filter((e) => e.isDirectory())
+    .map((e) => ({
+      name: `${e.name}/`,
+      root: join(dir, e.name),
+      files: readdirSync(join(dir, e.name)).filter((f) => f.endsWith('.feature')).sort(),
+      expected: join(dir, e.name, 'expected.json'),
+    })),
+];
 
 describe('conformance', () => {
-  for (const file of features) {
-    it(file, async () => {
-      const expectedFile = join(dir, file.replace(/\.feature$/, '.expected.json'));
-      expect(existsSync(expectedFile), `missing ${expectedFile}`).toBe(true);
-      const expected = JSON.parse(readFileSync(expectedFile, 'utf8')) as Expected;
-      const spec = await parseSpecAsync(readFileSync(join(dir, file), 'utf8'), file, { dataLoader });
-      expect(spec.errors).toEqual([]);
+  for (const t of tests) {
+    it(t.name, async () => {
+      expect(existsSync(t.expected), `missing ${t.expected}`).toBe(true);
+      const expected = JSON.parse(readFileSync(t.expected, 'utf8')) as Expected;
+      const loader = t.root === dir ? dataLoader : createFileDataLoader({ dataDir: fileURLToPath(new URL('../data/', import.meta.url)), rootDir: t.root });
+      const specs = await Promise.all(
+        t.files.map((f) => parseSpecAsync(readFileSync(join(t.root, f), 'utf8'), f, { dataLoader: loader, ...(expected.language ? { language: expected.language } : {}) })),
+      );
+      const specErrors = specs.flatMap((sp) => sp.errors.map((e) => (e as { message?: string }).message ?? String(e)));
+      if (expected.specErrors) {
+        for (const text of expected.specErrors) expect(specErrors.join(' | '), 'spec errors').toContain(text);
+        return;
+      }
+      expect(specErrors).toEqual([]);
+      const all = specs.flatMap((sp) => sp.scenarios);
+      const selected = expected.select ? selectScenarios(all, { tags: expected.select }) : all;
 
       const trace: string[] = [];
       const registry = new SupportRegistry();
       registerConformanceSteps(registry, trace);
       if (expected.executor?.stepTimeoutMs !== undefined) registry.defaultTimeoutMs = expected.executor.stepTimeoutMs;
       const bus = new EventBus({ keepHistory: true });
-      const plan = buildPlan(spec.scenarios, spec.scenarios, { workers: 1, ...(expected.config ?? {}) });
+      const plan = buildPlan(all, selected, { workers: 1, ...(expected.config ?? {}) });
+      if (expected.planErrors) {
+        const messages = plan.errors.map((e) => e.message).join(' | ');
+        for (const text of expected.planErrors) expect(messages, 'plan errors').toContain(text);
+        return;
+      }
       expect(plan.errors).toEqual([]);
-      const result = await new Executor({ registry, bus, plan, ...(expected.executor?.scenarioTimeoutMs !== undefined ? { scenarioTimeoutMs: expected.executor.scenarioTimeoutMs } : {}) }).execute(spec.scenarios);
+      const ex = expected.executor ?? {};
+      const result = await new Executor({
+        registry,
+        bus,
+        plan,
+        ...(ex.scenarioTimeoutMs !== undefined ? { scenarioTimeoutMs: ex.scenarioTimeoutMs } : {}),
+        ...(ex.retry ? { retry: { ...ex.retry, ...(ex.retry.on ? { on: ex.retry.on } : {}) } } : {}),
+        ...(ex.strict !== undefined ? { strict: ex.strict } : {}),
+        ...(ex.failFast !== undefined ? { failFast: ex.failFast } : {}),
+        ...(ex.params ? { params: ex.params } : {}),
+      }).execute(selected);
 
       if (expected.scenarios) expect(Object.fromEntries(result.scenarioStatuses)).toEqual(expected.scenarios);
       if (expected.steps) {
@@ -72,6 +127,7 @@ describe('conformance', () => {
         expect(actual).toEqual(expected.steps);
       }
       if (expected.trace) expect(trace).toEqual(expected.trace);
+      if (expected.traceUnordered) expect([...trace].sort()).toEqual([...expected.traceUnordered].sort());
       if (expected.success !== undefined) expect(result.success).toBe(expected.success);
 
       // Timing constraints: first start to final finish of each scenario.

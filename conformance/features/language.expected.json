@@ -1,0 +1,5 @@
+{
+  "scenarios": { "language.feature::en-francais": "passed" },
+  "trace": ["bonjour", "fin"],
+  "success": true
+}

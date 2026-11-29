@@ -1,0 +1,6 @@
+{
+  "scenarios": { "hook-failures.feature::after-hook-fails": "failed", "hook-failures.feature::skipped-by-a-before-hook": "skipped" },
+  "trace": ["body ran"],
+  "errors": { "hook-failures.feature::after-hook-fails": "after failed" },
+  "success": false
+}

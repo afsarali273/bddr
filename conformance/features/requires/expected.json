@@ -1,0 +1,6 @@
+{
+  "config": { "workers": 4 },
+  "scenarios": { "login-ok": "passed", "order": "passed", "broken-one": "failed", "needs-broken-hard": "skipped", "needs-broken-soft": "passed" },
+  "order": [["login-ok", "order"], ["broken-one", "needs-broken-soft"]],
+  "success": false
+}

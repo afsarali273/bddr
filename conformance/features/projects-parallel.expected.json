@@ -1,0 +1,37 @@
+{
+  "config": {
+    "workers": 2,
+    "projectMode": "parallel",
+    "projects": [
+      {
+        "name": "eu",
+        "params": {
+          "region": "eu"
+        }
+      },
+      {
+        "name": "us"
+      }
+    ]
+  },
+  "executor": {
+    "params": {
+      "region": "global"
+    }
+  },
+  "scenarios": {
+    "p@eu": "passed",
+    "p@us": "passed"
+  },
+  "mustOverlap": [
+    [
+      "p@eu",
+      "p@us"
+    ]
+  ],
+  "success": true,
+  "traceUnordered": [
+    "region=eu [eu]",
+    "region=global [us]"
+  ]
+}

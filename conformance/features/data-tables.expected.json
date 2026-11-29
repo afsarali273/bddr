@@ -1,0 +1,4 @@
+{
+  "trace": ["name=ann,role=admin;name=bob,role=user", "env=staging,retries=2", "a|b;c|d"],
+  "success": true
+}

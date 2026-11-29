@@ -1,0 +1,6 @@
+{
+  "executor": { "failFast": true },
+  "scenarios": { "fail-fast.feature::first-fails": "failed", "fail-fast.feature::never-starts": "skipped" },
+  "trace": [],
+  "success": false
+}

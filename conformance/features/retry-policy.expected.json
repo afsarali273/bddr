@@ -1,0 +1,11 @@
+{
+  "executor": { "retry": { "scenario": 2, "on": ["scenario attempt", "timeout"] } },
+  "scenarios": {
+    "retry-policy.feature::retried-by-the-default": "passed",
+    "retry-policy.feature::opted-out": "failed",
+    "retry-policy.feature::error-that-does-not-match": "failed"
+  },
+  "attempts": { "retry-policy.feature::retried-by-the-default": 2, "retry-policy.feature::opted-out": 1, "retry-policy.feature::error-that-does-not-match": 1 },
+  "summary": { "flaky": 1 },
+  "success": false
+}

@@ -1,0 +1,7 @@
+{
+  "select": "@smoke",
+  "config": { "withDeps": false },
+  "scenarios": { "selection-no-deps.feature::smoke": "passed" },
+  "trace": ["smoke"],
+  "success": true
+}

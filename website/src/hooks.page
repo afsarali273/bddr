@@ -36,7 +36,7 @@ After('@ui', async (ctx) => {
 <div class="table-wrap"><table>
 <thead><tr><th>Option</th><th>What it does</th></tr></thead>
 <tbody>
-<tr><td><code>tags</code></td><td>Only run for scenarios whose tags match. A string alone is shorthand for it: <code>After('@ui', fn)</code>. For feature hooks the filter sees the feature's tags, and for rule hooks the rule's tags. <code>BeforeGroup('@group:checkout', fn)</code> picks a group.</td></tr>
+<tr><td><code>tags</code></td><td>Only run for scenarios whose tags match. A string alone is shorthand for it: <code>After('@ui', fn)</code>. For feature hooks the filter sees the feature's tags, and for rule hooks the rule's tags plus the tags it inherits from its feature. <code>BeforeGroup('@group:checkout', fn)</code> picks a group.</td></tr>
 <tr><td><code>order</code></td><td>Lower numbers run first for <code>Before</code> hooks. <code>After</code> hooks run in reverse order. Default 0.</td></tr>
 <tr><td><code>alwaysRun</code></td><td>For <code>Before</code> hooks: run even if an earlier hook at this level failed.</td></tr>
 <tr><td><code>timeoutMs</code></td><td>Time budget for the hook.</td></tr>

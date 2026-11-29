@@ -2,6 +2,19 @@
 
 All notable changes to the `@bddr/*` packages. The packages are versioned together.
 
+## Unreleased
+
+### Fixed
+- Rule hooks now see the tags a rule inherits from its feature (as scenario hooks always did): `BeforeRule('@ui', ...)` runs for a
+  rule inside a `@ui` feature.
+
+### Added
+- Conformance suite: 42 contracts (was 18): ambiguous and non-strict steps, soft assertions, parameter types, data-table views,
+  translated keywords, stable ids, duplicate ids, JSON data, rule backgrounds and hooks, hook failures, scenario-level step defaults,
+  concurrent repetitions, run-level retry policy, failOnFlaky, fail-fast, exports between scenarios, group dependencies,
+  `@requires` across files, selection with and without dependencies, plan errors, group options, featureMode and `@parallel`,
+  parallel projects with params. The harness supports multi-file contracts.
+
 ## 0.2.1 (2026-11-29)
 
 ### Fixed

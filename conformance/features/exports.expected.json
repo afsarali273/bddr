@@ -1,0 +1,5 @@
+{
+  "scenarios": { "producer": "passed", "exports.feature::consumer": "passed" },
+  "trace": ["orderId=order-42", "missing=<none>"],
+  "success": true
+}

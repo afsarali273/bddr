@@ -1,0 +1,11 @@
+{
+  "trace": [
+    "stable-ids.feature::same-name",
+    "stable-ids.feature::same-name@6",
+    "chosen",
+    "stable-ids.feature::inside-a-rule",
+    "stable-ids.feature::row-n[1]",
+    "stable-ids.feature::row-n[2]"
+  ],
+  "success": true
+}

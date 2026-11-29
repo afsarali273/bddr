@@ -1,0 +1,7 @@
+{
+  "scenarios": { "soft-assertions.feature::soft-failure": "failed", "soft-assertions.feature::no-soft-failure": "passed" },
+  "steps": { "soft-assertions.feature::soft-failure": ["failed", "skipped"] },
+  "trace": ["clean"],
+  "errors": { "soft-assertions.feature::soft-failure": "price was wrong" },
+  "success": false
+}

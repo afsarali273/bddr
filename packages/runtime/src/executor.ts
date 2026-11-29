@@ -551,7 +551,7 @@ export class Executor implements WorkerExecutor {
     entry.opened = (async () => {
       if (this.opts.dryRun) return undefined;
       const ctx = this.makeFeatureContext(this.runScope, featureScope, s.feature, s.rule, {}, signal, s.project);
-      const before = await this.runHooks('rule', 'before', ctx, tagFilter(ruleTags(s.rule!)), { uri: s.uri });
+      const before = await this.runHooks('rule', 'before', ctx, tagFilter(ruleTags(s.feature.tags, s.rule!)), { uri: s.uri });
       if (before.status === 'failed') {
         entry.hookFailed = true;
         this.runFailed = true;
@@ -568,7 +568,7 @@ export class Executor implements WorkerExecutor {
     await r.opened;
     if (this.opts.dryRun) return; // AfterRule runs even when BeforeRule failed
     const ctx = this.makeFeatureContext(this.runScope, r.scope, s.feature, s.rule, {}, this.signal, s.project);
-    const after = await this.runHooks('rule', 'after', ctx, tagFilter(ruleTags(s.rule!)), { uri: s.uri });
+    const after = await this.runHooks('rule', 'after', ctx, tagFilter(ruleTags(s.feature.tags, s.rule!)), { uri: s.uri });
     if (after.status === 'failed') this.runFailed = true;
   }
 
@@ -1604,8 +1604,9 @@ function tagFilter(tagNames: readonly string[]) {
   return (hook: HookDefinition) => !hook.tags || compileTagExpression(hook.tags)(tagNames);
 }
 
-function ruleTags(rule: RuleRef): string[] {
-  return rule.tags.map((t) => t.name);
+/** A rule's effective tags: the feature's tags (inherited, as for scenarios) plus the rule's own. */
+function ruleTags(featureTags: readonly { name: string }[], rule: RuleRef): string[] {
+  return [...new Set([...featureTags.map((t) => t.name), ...rule.tags.map((t) => t.name)])];
 }
 
 function createSoftAssert(): SoftAssert {

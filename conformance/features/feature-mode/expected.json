@@ -1,0 +1,6 @@
+{
+  "config": { "workers": 6, "featureMode": "serial" },
+  "success": true,
+  "order": [["fm1", "fm2"], ["sr1", "sr2"]],
+  "mustOverlap": [["po1", "po2"], ["fm1", "po1"]]
+}

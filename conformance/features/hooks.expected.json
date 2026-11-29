@@ -5,7 +5,10 @@
     "hooks.feature::in-rule": "passed"
   },
   "steps": {
-    "hooks.feature::before-fails": ["skipped", "skipped"]
+    "hooks.feature::before-fails": [
+      "skipped",
+      "skipped"
+    ]
   },
   "trace": [
     "beforeFeature",
@@ -15,10 +18,12 @@
     "after first",
     "before before fails",
     "after before fails",
+    "beforeRule",
     "before in rule",
     "background",
     "rule body",
     "after in rule",
+    "afterRule",
     "afterFeature"
   ],
   "success": false

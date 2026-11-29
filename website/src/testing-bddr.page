@@ -7,7 +7,7 @@ lede: bddr is tested at four levels, from a function to a full run through the r
 <thead><tr><th>Layer</th><th>Command</th><th>What it proves</th></tr></thead>
 <tbody>
 <tr><td>Unit and CLI tests</td><td><code>npm test</code></td><td>Each package, and the built CLI against fixture projects (about 500 tests).</td></tr>
-<tr><td>Conformance</td><td><code>npx vitest run conformance</code></td><td>The language-neutral contract in <code>conformance/</code>: 18 features and their expected results. Every port, Java and Python included, must pass them unchanged.</td></tr>
+<tr><td>Conformance</td><td><code>npx vitest run conformance</code></td><td>The language-neutral contract in <code>conformance/</code>: 42 contracts (features plus expected results). Every port, Java and Python included, must pass them unchanged.</td></tr>
 <tr><td>Verify</td><td><code>npm run verify</code></td><td>Typecheck, all tests, and the example projects.</td></tr>
 <tr><td>Feature check</td><td><code>node feature-check/run.mjs</code></td><td>Every feature through the real CLI, judged by exit codes, statuses, report files and event timestamps (concurrency, overlap, order). 119 checks.</td></tr>
 </tbody></table></div>

@@ -1,0 +1,13 @@
+{
+  "config": { "workers": 4 },
+  "scenarios": {
+    "group-dependency.feature::seed-one": "passed",
+    "group-dependency.feature::seed-two": "passed",
+    "after-seed": "passed",
+    "group-dependency.feature::broken-member": "failed",
+    "hard": "skipped",
+    "soft": "passed"
+  },
+  "order": [["group-dependency.feature::seed-one", "after-seed"], ["group-dependency.feature::seed-two", "after-seed"], ["group-dependency.feature::broken-member", "soft"]],
+  "success": false
+}

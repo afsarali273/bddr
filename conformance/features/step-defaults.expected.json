@@ -1,0 +1,12 @@
+{
+  "config": { "workers": 1 },
+  "scenarios": {
+    "step-defaults.feature::every-step-may-retry-twice": "passed",
+    "step-defaults.feature::an-explicit-step-tag-wins": "failed",
+    "step-defaults.feature::step-timeout-from-the-scenario": "failed",
+    "step-defaults.feature::concurrent-repetitions": "passed"
+  },
+  "trace": ["attempt 1", "attempt 2", "attempt 3", "attempt 1", "attempt 2", "start 1", "start 2", "start 3", "end 1", "end 2", "end 3"],
+  "errors": { "step-defaults.feature::step-timeout-from-the-scenario": "150 ms" },
+  "success": false
+}

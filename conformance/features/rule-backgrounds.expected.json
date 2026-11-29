@@ -1,0 +1,4 @@
+{
+  "trace": ["beforeFeature", "beforeRule", "before in the rule", "feature background", "rule background", "body", "after in the rule", "afterRule", "afterFeature"],
+  "success": true
+}

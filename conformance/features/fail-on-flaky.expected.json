@@ -1,0 +1,6 @@
+{
+  "executor": { "retry": { "failOnFlaky": true } },
+  "scenarios": { "fail-on-flaky.feature::flaky": "passed" },
+  "summary": { "flaky": 1 },
+  "success": false
+}

@@ -1,0 +1,17 @@
+{
+  "config": {
+    "workers": 1,
+    "groups": {
+      "retrying": { "scenarioRetry": 1 },
+      "budget": { "timeout": "200ms" },
+      "urgent": { "match": "@urgent", "priority": -5 },
+      "lockedA": { "locks": ["shared"] },
+      "lockedB": { "locks": ["shared"] }
+    }
+  },
+  "scenarios": { "r1": "passed", "t1": "failed", "late": "passed", "u1": "passed", "k1": "passed", "k2": "passed" },
+  "attempts": { "r1": 2 },
+  "order": [["u1", "late"]],
+  "neverOverlap": [["k1", "k2"]],
+  "success": false
+}

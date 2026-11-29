@@ -1,0 +1,5 @@
+{
+  "executor": { "strict": false },
+  "scenarios": { "non-strict.feature::pending": "pending", "non-strict.feature::undefined": "undefined" },
+  "success": true
+}
