@@ -1,0 +1,36 @@
+# Changelog
+
+All notable changes to the `@bddr/*` packages. The packages are versioned together.
+
+## 0.2.0 (2026-11-29)
+
+### Added
+- **Projects**: run the same specs under several configurations in one run (`projects`, `--project`, `--matrix`, `ctx.params`,
+  per-project ids such as `login@staging`, `projectMode`, project `dependsOn`).
+- **Serial features** (`@serial` on a Feature or Rule), one browser session per serial feature.
+- **`@requires:<file.feature>`** spec-level preconditions, and duplicate-`@id` checks across files.
+- **Remote browsers** for the Playwright and Selenium plugins (Selenium Grid, `SELENIUM_REMOTE_URL`).
+- **Step catalogue** (`bddr steps --json`) and the VS Code extension preview (run buttons, step links, Gherkin colours).
+- **Ctrl+C and SIGTERM handling**: pending scenarios are reported as skipped, the events file ends with `runFinished`,
+  exit codes 130 (SIGINT) and 143 (SIGTERM); the process pool stops its workers.
+- Conformance suite grew from 10 to 18 features: groups, group dependencies, `@serial`, locks, `@exclusive`, `@priority`,
+  quarantine and flaky, group retry, time budgets.
+- `feature-check/`: an end-to-end validation harness that drives the real CLI (112 offline checks run in CI).
+
+### Fixed
+- Invalid option values (`--timeout abc`, `--set retry=abc`, unknown `retry.*` keys, unknown reporter) now exit with a usage
+  error (exit 2) and no stack trace.
+- Repeating an explicit `@id` inside one file is a parse error.
+- `ctx.from('x')` errors now say when the scenario exists in another project (`seed@seed`).
+- `--shard` warning about `@exclusive` now fires when projects are used.
+- Selenium plugin disables Chrome's password-leak dialog by default (your own `prefs` still win).
+- Iteration-placeholder step matching, a misleading PASSED status, and `validate` warnings for scenarios a run excludes.
+
+### Changed
+- Exit codes are `0` pass, `1` test failure, `2` usage or configuration error, `130` SIGINT, `143` SIGTERM.
+
+## 0.1.1
+- `exceljs` is an optional peer dependency (clean `npm audit` for users).
+
+## 0.1.0
+- First release: parser, runtime, reporters (console, JUnit, NDJSON, HTML), CLI, Playwright, Selenium and axios plugins.

@@ -41,8 +41,8 @@ lede: bddr is a test runner for automation suites written as Gherkin specs. It k
 <ul>
   <li>You write unit tests. Use your language's unit test runner.</li>
   <li>You only need a handful of browser tests and nobody reads the specs. A plain Playwright Test project is simpler.</li>
-  <li>You need a stable 1.0 today. bddr is at version 0.1. See <a href="getting-started.html">Getting started</a>.</li>
+  <li>You need a stable 1.0 today. bddr is at version 0.2. See <a href="getting-started.html">Getting started</a>.</li>
 </ul>
 
 <h2>Current state</h2>
-<p>The TypeScript runtime, CLI, reporters and the Playwright, Selenium and axios plugins are working. A Java port is planned and will use the same configuration, event stream and conformance tests. Planned work, such as a VS Code extension, is listed in <code>docs/STATUS.md</code> in the repository.</p>
+<p>The TypeScript runtime, CLI, reporters and the Playwright, Selenium and axios plugins are working. A Java port is planned and will use the same configuration, event stream and conformance tests. A VS Code extension preview is included. Planned work is listed in <code>docs/STATUS.md</code> in the repository.</p>
