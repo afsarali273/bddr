@@ -12,4 +12,4 @@ The bare `bddr` package is private (npm rejects the name).
    - **From your machine:** `npm login` (or export `NPM_TOKEN` in the shell), run `scripts/publish-all.sh --dry-run`, then
      `scripts/publish-all.sh`. It publishes dependencies first and skips versions already on npm.
 4. Check `npm view @bddr/cli version`, then install in an empty folder and run `npx bddr --version`.
-5. Examples that pin published versions (`examples/*-showcase`) are bumped after the release.
+5. Examples depend on `^X.Y.0`, so patch releases need no change. For a minor release run `sed -i 's/"\(@bddr\/[a-z]*\)": "^0.2.0"/"\1": "^0.3.0"/' examples/*/package.json` (adjust the versions), regenerate the two showcase lockfiles with `npm install --package-lock-only`, and bump them after the release.

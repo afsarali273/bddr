@@ -1,6 +1,6 @@
 {
   "name": "@bddr/core",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "bddr core: spec model, Gherkin compiler, tags, event schema",
   "license": "MIT",
   "repository": {

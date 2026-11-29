@@ -3,6 +3,16 @@ section: About these docs
 desc: What changed in each bddr release.
 lede: The packages share one version number. The full history is in CHANGELOG.md in the repository.
 ---
+<h2>0.2.1</h2>
+<h3>Fixed</h3>
+<ul>
+  <li>Sharded runs no longer write run history, so shards of one pipeline always plan the same split. <code>bddr report --save-history</code> records the merged run. See <a href="sharding.html">Sharding in CI</a>.</li>
+</ul>
+<h3>Added</h3>
+<ul>
+  <li><code>bddr report --save-history</code> and the <code>examples/ci</code> example.</li>
+  <li>New docs pages: <a href="ci.html">Running in CI</a> and <a href="troubleshooting.html">Troubleshooting</a>.</li>
+</ul>
 <h2>0.2.0</h2>
 <h3>Added</h3>
 <ul>
@@ -18,8 +28,7 @@ lede: The packages share one version number. The full history is in CHANGELOG.md
   <li>Invalid option values now exit with code 2 and no stack trace.</li>
   <li>A repeated explicit <code>@id</code> in one file is a parse error.</li>
   <li><code>ctx.from()</code> errors say when the scenario exists in another project.</li>
-  <li>Sharded runs no longer write run history, so sequential or racing shards cannot overlap or skip scenarios. <code>bddr report --save-history</code> records the merged run.</li>
-  <li>The Selenium plugin disables Chrome's password-leak dialog by default.</li>
+    <li>The Selenium plugin disables Chrome's password-leak dialog by default.</li>
 </ul>
 <h2>0.1.1</h2>
 <p><code>exceljs</code> is an optional peer dependency, so <code>npm audit</code> is clean for users.</p>

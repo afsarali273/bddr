@@ -2,7 +2,7 @@
 
 All notable changes to the `@bddr/*` packages. The packages are versioned together.
 
-## Unreleased
+## 0.2.1 (2026-11-29)
 
 ### Fixed
 - Sharded runs (`--shard`) no longer write run history. Each shard saved its durations before the next planned, so sequential or
