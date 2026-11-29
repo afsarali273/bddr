@@ -116,7 +116,8 @@ Tags: `@group:<name>`, `@id:<id>`, `@dependsOn:<id|group:name>[:soft]`, `@lock:<
 - [x] Interactive debug mode: `--debug` (pause on failure), `--debug-step`, `--inspect`
 - [x] VS Code TypeScript preview: contextual tag help, step completion, glue navigation, run selection, run settings and debugging
 - [x] VS Code Test Explorer, named configurations, language server and configurable native launch adapters ([plan](design/vscode.md))
-- [ ] Verify Java and Python runner integration and cross-platform extension hosts
+- [x] Cross-platform extension hosts verified (owner, 2026-11-29)
+- [ ] Verify Java and Python runner integration (when those ports exist)
 - [x] Watch mode: `--watch`
 - [x] CI sharding by duration: `--shard i/n`
 

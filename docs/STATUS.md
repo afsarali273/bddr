@@ -233,17 +233,18 @@ scenarioRetry, timeout), `defaultMode`, `logLevel`, `retry` (scenario, delay, ba
      via Trusted Publishing, no token needed); the docs use `npm i` and no longer say "Not on npm yet" anywhere.
    - DONE (2026-11-28): removed the `bddr migrate` codemod (and its help text, tests and docs mention) now that the bddx-to-bddr
      migration is long complete and no bddx-era projects remain to migrate.
-   - Retake the screenshots that still show "bddx": `first-run-terminal.png`, `debug-prompt.png`, `first-project-report.png` (and
-     `data-driven-report.png`, which is a copy of it); capture a clean-pass `report-overview.png`. Needs a machine that can launch
-     headless Chromium (this isn't possible from the cloud sandbox: no root to install the missing shared libs).
+   - Screenshots: DONE (2026-11-29) `first-run-terminal.png` and `debug-prompt.png` (now `bddr`, clean 139-pass run). STILL TO DO:
+     `first-project-report.png` still shows a `BDDX:DEBUG` log line (and `data-driven-report.png` is a copy of it), and
+     `report-overview.png` is the 11-22 FAILED run (91.7%, 127 skipped), not a clean pass. Retake them from a clean passing
+     Playwright showcase report on a machine that can launch headless Chromium (not possible from the cloud sandbox).
    - DONE (2026-11-28): ran the live Playwright showcase (139/139) and Selenium showcase validation/Firefox smoke. Full
      Selenium Chrome coverage is blocked until ChromeDriver matches the installed Chrome; see
      [FEATURE-VERIFICATION.md](FEATURE-VERIFICATION.md).
    - CI workflow that runs `npm run verify`.
    - Small fixes: warn when `--shard` meets `@exclusive`; better default for `--results` in `bddr docs`; `AfterWorker` still runs after
      a failed `BeforeWorker` (cascading error).
-2. **Phase 5: the last item**
-   - Verify the packaged extension on Windows and Linux and against the future Java and Python ports. The [VS Code guide](../website/docs/vscode.html) covers installation, examples and troubleshooting. The [TypeScript preview](../extensions/vscode/README.md) supports authoring, navigation, runs and debugging. See the [extension plan](design/vscode.md) for Java and Python.
+2. **Phase 5: done for TypeScript** (the owner confirmed the VS Code extension work complete on 2026-11-29, including the packaged extension on other platforms)
+   - Only left: re-check the extension against the Java and Python runners once those ports exist (Phases 7 and 8). The [VS Code guide](../website/docs/vscode.html) covers installation, examples and troubleshooting. The [TypeScript preview](../extensions/vscode/README.md) supports authoring, navigation, runs and debugging. See the [extension plan](design/vscode.md) for Java and Python.
 3. **Phase 6: ecosystem (remaining)**
    - Plugin API extension points: data loaders, reporters, parameter types, retry analyzers, plan modifiers.
    - HTTP step library (Karate-style JSON matching).
