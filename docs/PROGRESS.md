@@ -601,3 +601,16 @@ writes no events file (pre-existing, documented).
 
 - Added website/docs/vscode.html with installation, CLI compatibility, offline examples, navigation, tags, Test Explorer, named configurations, debugging, reports and troubleshooting. Linked it in the site sidebar and extension README.
 - Captured five real VS Code views in an isolated host and highlighted controls with HTML overlays. Verified desktop/mobile layout and local links. Root verification passed 501 tests; the host exercised Cucumber coexistence and run/debug workflows.
+
+### 2026-11-29: bddr Gherkin colors and complete step links
+
+- Added separate scopes for headings, titles, tags, step keywords, strings, placeholders and tables. Dark and light theme defaults style only bddr Gherkin.
+- Definition links now carry the full original source step range, preserving outline placeholder widths and excluding inline execution tags.
+
+- Packaged and installed 0.2.2. Verified full origin ranges for regular and outline steps through the extension host. Captured the colored editor and navigation interaction. Root verification passed 501 tests.
+
+### 2026-11-29: feature file icon
+
+Added teal document/check icons for bddr Gherkin in light and dark themes. The language contribution supplies them to Explorer and editor tabs through VS Code's language-icon fallback mechanism.
+
+- Updated the HTML guide to 0.2.3 with colors, complete step links, icons and language-association precedence. Verified the contributed file icon in the real extension host.

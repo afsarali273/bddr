@@ -32,7 +32,10 @@ exports.run = async function () {
   console.log('Passed: bddr language mode replaces competing Cucumber document validation');
   const cursor = new v.Position(5, 12);
   editor.selection = new v.Selection(cursor, cursor);
-  const refs = await v.commands.executeCommand('vscode.executeDefinitionProvider', uri, cursor);
+  const targets = await v.commands.executeCommand('vscode.executeDefinitionProvider', uri, cursor);
+  assert.equal(targets[0].originSelectionRange.start.character,4);
+  assert.equal(targets[0].originSelectionRange.end.character,doc.lineAt(5).text.length);
+  const refs = targets.map(t=>({uri:t.targetUri ?? t.uri,range:t.targetSelectionRange ?? t.range}));
   assert.equal(refs.length, 1);
   assert.match(refs[0].uri.fsPath, /checkout\.steps\.ts$/);
   assert.match(fs.readFileSync(refs[0].uri.fsPath, 'utf8').split('\n')[refs[0].range.start.line], /@When\('they pay/);
@@ -44,7 +47,16 @@ exports.run = async function () {
   const lenses = await v.commands.executeCommand('vscode.executeCodeLensProvider', uri);
   assert.ok(lenses.some(l => l.command?.command === 'bddr.runAtCursor'));
   console.log('Passed: activation, tag and step suggestions, decorator navigation, CodeLens');
-  if (screen) { await v.commands.executeCommand('workbench.action.closeSidebar'); await screen.shot('feature-editor'); }
+  if (screen) { await v.commands.executeCommand('workbench.action.closeSidebar'); await screen.shot('feature-editor');
+    const icon=await screen.page.locator('.tab.active .file-icon').first().evaluate(el=>getComputedStyle(el,'::before').backgroundImage);
+    assert.ok(icon.includes('feature-dark.svg'),'Active feature tab should use the bddr file icon');
+    await screen.page.keyboard.down(process.platform==='darwin' ? 'Meta' : 'Control');
+    try {
+      await screen.page.locator('.view-line').filter({hasText:'When they pay 7.50'}).hover({position:{x:85,y:9}});
+      await screen.shot('step-navigation');
+
+    } finally { await screen.page.keyboard.up(process.platform==='darwin' ? 'Meta' : 'Control'); }
+  }
 
   for (const [command, expected] of [['bddr.runAtCursor', 1], ['bddr.runFeature', 1], ['bddr.runSuite', 13]]) {
     const ended = until(done => v.tasks.onDidEndTaskProcess(e => {

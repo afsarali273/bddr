@@ -65,3 +65,11 @@ For a future native port, set **bddr.runtime** to **java** or **python**, and **
 Use **bddr: Use bddr Gherkin in This Workspace** when another extension reports defined bddr steps as undefined. This sets the workspace's `files.associations` to `gherkin` for feature files in the selected folder and switches already open features to **bddr Gherkin**. The Cucumber extension can remain installed for other projects.
 
 bddr resolves definitions through the runner registry, including decorators, custom parameter types, scoped definitions, expanded example rows and inline step modifiers. The language server supplies diagnostics and quick fixes. Syntax highlighting uses Cucumber's published Gherkin dialects. General Gherkin editing features can be expanded independently as needed.
+
+## Feature colors and navigation
+
+bddr uses teal headings, blue titles, lavender step keywords, green tags, yellow outline parameters and pink quoted values in dark themes. Light themes use darker versions of the same palette. These rules apply to bddr Gherkin scopes. Themes with Dark or Light in their names receive the palette defaults; other themes use their normal TextMate colors. You can override the colors in VS Code's editor.tokenColorCustomizations.
+
+Ctrl-hover on Windows/Linux or Command-hover on macOS highlights the complete matched step. Inline retry and repeat tags keep their own hover help. Click to open glue, or press F12. Outline navigation uses the original placeholder text for its highlight range.
+
+Feature files in bddr Gherkin mode have a teal document/check icon in the Explorer and editor tabs. VS Code uses the contributed icon as a fallback. A file icon theme that explicitly maps Gherkin or .feature files can supply its own icon.

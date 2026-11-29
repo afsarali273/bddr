@@ -112,8 +112,19 @@ connection.onDefinition(async p => {
   const ctx = doc && await scope(doc.uri);
   if (!ctx || !doc) return [];
   const data = await bindings(doc, ctx.adapter, ctx.options);
-  return glueAt(data, p.position.line + 1).map(loc => ({ uri: pathToFileURL(resolve(ctx.adapter.root, loc.file)).href,
-    range: Range.create(loc.line - 1, 0, loc.line - 1, 0) }));
+
+  const line = row(doc,p.position.line);
+  const { indent } = syntax(doc,line,data);
+  // Use original source so outline placeholders retain their displayed width.
+  const end = line.trimEnd().replace(/(?:\s+@(?:repeat|retry|delay|backoff|timeout|concurrency)(?::\S+)?)+$/, '').length;
+  const originSelectionRange = Range.create(p.position.line,indent,p.position.line,end);
+  if (p.position.character < indent || p.position.character >= end) return [];
+  return glueAt(data, p.position.line + 1).map(loc => ({
+    originSelectionRange,
+    targetUri: pathToFileURL(resolve(ctx.adapter.root, loc.file)).href,
+    targetRange: Range.create(loc.line - 1, 0, loc.line - 1, 0),
+    targetSelectionRange: Range.create(loc.line - 1, 0, loc.line - 1, 0),
+  }));
 });
 connection.onHover(async p => {
   const doc = docs.get(p.textDocument.uri);

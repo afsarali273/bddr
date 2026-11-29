@@ -2,7 +2,7 @@
   "name": "bddr-vscode",
   "displayName": "bddr",
   "description": "Author Gherkin features, navigate to bddr glue and run or debug scenarios.",
-  "version": "0.2.1",
+  "version": "0.2.3",
   "private": true,
   "publisher": "bddr",
   "license": "MIT",
@@ -46,7 +46,11 @@
         "extensions": [
           ".feature"
         ],
-        "configuration": "./language-configuration.json"
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./icons/feature-light.svg",
+          "dark": "./icons/feature-dark.svg"
+        }
       }
     ],
     "commands": [
@@ -152,7 +156,107 @@
         "scopeName": "source.bddr.gherkin",
         "path": "./dist/gherkin.tmLanguage.json"
       }
-    ]
+    ],
+    "configurationDefaults": {
+      "editor.tokenColorCustomizations": {
+        "[*Dark*]": {
+          "textMateRules": [
+            {
+              "scope": "keyword.control.heading.bddr",
+              "settings": {
+                "foreground": "#5EEAD4",
+                "fontStyle": "bold"
+              }
+            },
+            {
+              "scope": "entity.name.section.bddr",
+              "settings": {
+                "foreground": "#93C5FD",
+                "fontStyle": "bold"
+              }
+            },
+            {
+              "scope": "keyword.control.step.bddr",
+              "settings": {
+                "foreground": "#C4B5FD"
+              }
+            },
+            {
+              "scope": "entity.name.tag.bddr",
+              "settings": {
+                "foreground": "#86EFAC"
+              }
+            },
+            {
+              "scope": "variable.parameter.bddr",
+              "settings": {
+                "foreground": "#FCD34D"
+              }
+            },
+            {
+              "scope": "string.quoted.double.bddr",
+              "settings": {
+                "foreground": "#F9A8D4"
+              }
+            },
+            {
+              "scope": "comment.line.number-sign.bddr",
+              "settings": {
+                "foreground": "#94A3B8"
+              }
+            }
+          ]
+        },
+        "[*Light*]": {
+          "textMateRules": [
+            {
+              "scope": "keyword.control.heading.bddr",
+              "settings": {
+                "foreground": "#0F766E",
+                "fontStyle": "bold"
+              }
+            },
+            {
+              "scope": "entity.name.section.bddr",
+              "settings": {
+                "foreground": "#1D4ED8",
+                "fontStyle": "bold"
+              }
+            },
+            {
+              "scope": "keyword.control.step.bddr",
+              "settings": {
+                "foreground": "#7E22CE"
+              }
+            },
+            {
+              "scope": "entity.name.tag.bddr",
+              "settings": {
+                "foreground": "#047857"
+              }
+            },
+            {
+              "scope": "variable.parameter.bddr",
+              "settings": {
+                "foreground": "#B45309"
+              }
+            },
+            {
+              "scope": "string.quoted.double.bddr",
+              "settings": {
+                "foreground": "#BE185D"
+              }
+            },
+            {
+              "scope": "comment.line.number-sign.bddr",
+              "settings": {
+                "foreground": "#6B7280"
+              }
+            }
+          ]
+        }
+      }
+    }
   },
   "scripts": {
     "build": "tsc -b && npm run bundle",

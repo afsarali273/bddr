@@ -4,21 +4,21 @@ desc: Install bddr for VS Code, write features, navigate glue, run projects and 
 lede: Run a feature from its editor, select one browser project in Testing, and stop at a breakpoint in your glue. The bddr extension uses your project’s runner to resolve steps and execute tests.
 ---
 <h2>Install the extension</h2>
-<p>The extension currently ships as a local VSIX preview. Publishing to the Visual Studio Code Marketplace is planned, so users will be able to find and install bddr directly from VS Code’s Extensions view. A publication date has yet to be announced. The examples below use version <code>0.2.1</code>. You need desktop VS Code 1.100 or newer, Node available on its PATH, and a trusted workspace. The project must use a bddr CLI build with the editor bindings and scenario-selection commands. The current repository build includes them.</p>
+<p>The extension currently ships as a local VSIX preview. Publishing to the Visual Studio Code Marketplace is planned, so users will be able to find and install bddr directly from VS Code’s Extensions view. A publication date has yet to be announced. The examples below use version <code>0.2.3</code>. You need desktop VS Code 1.100 or newer, Node available on its PATH, and a trusted workspace. The project must use a bddr CLI build with the editor bindings and scenario-selection commands. The current repository build includes them.</p>
 <ol>
 <li>Build the repository with the commands below.</li>
 <li>In VS Code, open the Command Palette with <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> on Windows/Linux or <kbd>⌘</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> on macOS.</li>
-<li>Choose <strong>Extensions: Install from VSIX…</strong> and select <code>extensions/vscode/dist/bddr-vscode-0.2.1.vsix</code>.</li>
+<li>Choose <strong>Extensions: Install from VSIX…</strong> and select <code>extensions/vscode/dist/bddr-vscode-0.2.3.vsix</code>.</li>
 <li>Open the project folder, for example <code>examples/playwright-showcase</code>. Run <strong>Developer: Reload Window</strong> if you installed an update into an already open window.</li>
 </ol>
 <cb lang="bash" title="Build and package from the bddr repository root">npm install
 npm run build
 cd extensions/vscode
-npx @vscode/vsce package --no-dependencies --out dist/bddr-vscode-0.2.1.vsix</cb>
+npx @vscode/vsce package --no-dependencies --out dist/bddr-vscode-0.2.3.vsix</cb>
 <p>You can also install through the VS Code command-line launcher. Run this from the repository root if <code>code</code> is on PATH.</p>
-<cb lang="bash" title="Install and check the current VS Code profile">code --install-extension extensions/vscode/dist/bddr-vscode-0.2.1.vsix --force
+<cb lang="bash" title="Install and check the current VS Code profile">code --install-extension extensions/vscode/dist/bddr-vscode-0.2.3.vsix --force
 code --list-extensions --show-versions</cb>
-<p>Look for <code>bddr.bddr-vscode@0.2.1</code>. Extensions are installed per VS Code profile. An Extension Development Host uses its own environment, so testing the extension there does not install it into your everyday profile.</p>
+<p>Look for <code>bddr.bddr-vscode@0.2.3</code>. Extensions are installed per VS Code profile. An Extension Development Host uses its own environment, so testing the extension there does not install it into your everyday profile.</p>
 
 <figure class="shot annotated"><div class="capture"><img src="../assets/img/vscode/install-vsix.png" alt="Actual VS Code Command Palette finding Extensions Install from VSIX"><span class="mark" style="left:27%;top:0%;width:46%;height:13%" aria-hidden="true"></span></div><figcaption>Search for Install from VSIX in the Command Palette, choose the command, then select the packaged extension file.</figcaption></figure>
 
@@ -64,6 +64,12 @@ Fonctionnalité: Paiement
 * When they pay 7.50
 * Then a receipt was issued</cb>
 <p>For Markdown Gherkin, follow the framework’s supported <a href="feature-files.html">feature syntax</a>. Set a non-English Markdown dialect through the bddr config’s <code>language</code> option.</p>
+
+<h3>Feature colors, icons and step links</h3>
+<p>In <strong>bddr Gherkin</strong> mode, headings are teal, titles are blue, step keywords are lavender, tags are green, outline placeholders are yellow and quoted values are pink in dark themes. Light themes use darker versions of the palette. These defaults apply to themes with Dark or Light in their names. Other themes use their TextMate colors. You can customize bddr scopes through <code>editor.tokenColorCustomizations</code>.</p>
+<p>Hold <kbd>Ctrl</kbd> on Windows/Linux or <kbd>⌘</kbd> on macOS and hover over a matched step. The navigation link covers the full source step, including outline placeholders. Click to open glue. Inline execution modifiers retain their own hover help.</p>
+<p>The Explorer and editor tabs show a teal document/check icon for bddr Gherkin files. A file icon theme with its own Gherkin or <code>.feature</code> mapping can override this fallback icon.</p>
+<p>If the official Cucumber extension is installed too, run <strong>bddr: Use bddr Gherkin in This Workspace</strong>. VS Code then associates these features with bddr’s <code>gherkin</code> language ID. The official extension uses <code>cucumber</code>, so it can continue serving other projects. In a single-folder workspace, the association is <code>"*.feature": "gherkin"</code>. In multi-root workspaces the command scopes the pattern to the selected folder.</p>
 
 <h3>Tag suggestions and undefined steps</h3>
 <p>Type <code>@</code> on a tag line for bddr orchestration, data, retry, Playwright and Selenium tags. Hover over a tag to read its effect. Inline step suggestions change to step modifiers. After <code>@dependsOn:</code>, <code>@requires:</code> or <code>@group:</code>, the editor can offer targets from the project plan.</p>

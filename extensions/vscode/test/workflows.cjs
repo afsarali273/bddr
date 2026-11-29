@@ -36,6 +36,9 @@ exports.run=async function(explorer,screen) {
   const checkout=v.Uri.joinPath(orders.uri,'features','checkout.feature');
   const feature=await v.workspace.openTextDocument(checkout);
   const editor=await v.window.showTextDocument(feature);
+  const outlineLinks=await v.commands.executeCommand('vscode.executeDefinitionProvider',checkout,new v.Position(5,15));
+  assert.ok(outlineLinks.length);
+  assert.equal(outlineLinks[0].originSelectionRange.end.character,feature.lineAt(5).text.length);
   const cp=await v.commands.executeCommand('vscode.executeCompletionItemProvider',checkout,new v.Position(2,23));
   assert.ok(cp.items.some(i=>i.label==='@dependsOn:login'));
   await explorer.refresh();
