@@ -647,4 +647,7 @@ off-cloud. Details in docs/FEATURE-VERIFICATION.md.
   with `scripts/publish-all.sh`; Trusted Publisher entries must exist for every package before the next tag release.
 - Added `CHANGELOG.md`, `docs/TESTING.md` and `docs/RELEASING.md`; conformance grew from 10 to 18 features.
 - Examples now depend on `^0.2.0` and their lockfiles were regenerated.
+- 0.2.1 published (same day): sharded runs no longer write run history, so shards of one pipeline always plan the same split;
+  `bddr report --save-history` records the merged run. Added `examples/ci`, and the docs pages Running in CI, Troubleshooting,
+  Release notes and Testing bddr itself. Final validation: 518 tests, feature-check 112 passed, live browser checks passed.
 
