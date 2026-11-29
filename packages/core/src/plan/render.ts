@@ -93,6 +93,8 @@ export function planToJSON(plan: Plan) {
       ...(n.scenario.example ? { example: { index: n.scenario.example.index, sourceRow: n.scenario.example.sourceRow } } : {}),
       uri: n.scenario.uri,
       line: n.scenario.line,
+      declarationLine: n.scenario.declarationLine ?? n.scenario.line,
+      featureLine: n.scenario.feature.line,
       groups: n.groups,
       deps: n.deps,
       locks: n.locks,

@@ -102,14 +102,22 @@ export function installExplorer(context: v.ExtensionContext, lookup: ProjectLook
     item.label = label;
     return item;
   }
-  function add(s: Suite, root: string, n: Pick<PlanNode,'id'|'project'|'uri'|'line'|'name'|'featureName'|'example'>) {
+  function add(s: Suite, root: string, n: Pick<PlanNode,'id'|'project'|'uri'|'line'|'name'|'featureName'|'example'> & Partial<Pick<PlanNode,'baseId'|'declarationLine'|'featureLine'>>) {
     const project = n.project ? child(s.item,'project:'+n.project,n.project) : s.item;
     const uri = v.Uri.file(resolve(root,n.uri));
     const feature = child(project,'feature:'+n.uri,n.featureName || basename(n.uri),uri);
     feature.description = n.uri;
-    const item = child(feature,'scenario:'+n.id,n.name,uri);
-    item.range = new v.Range(Math.max(0,n.line-1),0,Math.max(0,n.line-1),0);
-    if (n.example) item.description = 'Example ' + n.example.index;
+    if (n.featureLine) feature.range = new v.Range(Math.max(0,n.featureLine-1),0,Math.max(0,n.featureLine-1),0);
+    // The declaration line (Scenario:/Scenario Outline:) gets its own runnable item so Scenario Outlines
+    // get a run button at their header, not only on each generated Example row underneath.
+    const declLine = n.declarationLine || n.line;
+    const outline = child(feature,'scenario:'+(n.baseId || n.id),n.name,uri);
+    outline.range = new v.Range(Math.max(0,declLine-1),0,Math.max(0,declLine-1),0);
+    let item = outline;
+    if (n.example) {
+      item = child(outline,'example:'+n.id,'Example ' + n.example.index,uri);
+      item.range = new v.Range(Math.max(0,n.line-1),0,Math.max(0,n.line-1),0);
+    }
     s.tests.set(n.id,item); scenarioIds.set(item,n.id);
     return item;
   }

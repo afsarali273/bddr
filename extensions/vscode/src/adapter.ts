@@ -41,7 +41,7 @@ export interface Catalogue {
   };
 }
 
-export interface PlanNode { id: string; baseId: string; project?: string; uri: string; line: number; name: string; featureName: string; example?: { index: number } }
+export interface PlanNode { id: string; baseId: string; project?: string; uri: string; line: number; declarationLine: number; featureLine: number; name: string; featureName: string; example?: { index: number } }
 export interface EditorPlan { nodes: PlanNode[]; groups: { name: string; baseName?: string; implicit?: boolean }[]; errors: { message: string }[] }
 export interface RuntimeSettings {
   language: 'typescript' | 'java' | 'python';

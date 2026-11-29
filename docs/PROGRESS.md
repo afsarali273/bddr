@@ -614,3 +614,14 @@ writes no events file (pre-existing, documented).
 Added teal document/check icons for bddr Gherkin in light and dark themes. The language contribution supplies them to Explorer and editor tabs through VS Code's language-icon fallback mechanism.
 
 - Updated the HTML guide to 0.2.3 with colors, complete step links, icons and language-association precedence. Verified the contributed file icon in the real extension host.
+
+### 2026-11-29: run buttons at Feature and Scenario Outline level, not just Example rows
+
+The VS Code Test Explorer only gave the gutter run button to each generated scenario instance: a plain `Scenario:`
+got one at its own line, but a `Scenario Outline:` only got buttons on its individual `Examples:` rows — never at
+the outline's own header — and `Feature:` never got one at all. `bddr plan --plan-format json` now carries each
+node's `declarationLine` (the `Scenario:`/`Scenario Outline:` line) and `featureLine` (the `Feature:` line)
+alongside the existing `line` (an Example row's own line). The explorer nests each Scenario Outline's example
+rows one level under a new item positioned at the outline's header, and the feature item itself now gets a range
+too, so all three levels are independently runnable from the gutter. `npm run verify` passed (501 tests) and the
+extension still builds and bundles cleanly.
