@@ -84,6 +84,7 @@ Then('the heading is {string}', async ({ page, expect }, text: string) => {
 <tr><td><code>testIdAttribute</code></td><td><code>'data-testid'</code></td><td>Attribute used by <code>getByTestId</code>.</td></tr>
 <tr><td><code>connect</code></td><td></td><td><code>{ wsEndpoint, options }</code>: connect to a running Playwright server instead of launching.</td></tr>
 <tr><td><code>cdpUrl</code></td><td></td><td>Chromium only: connect over CDP to a running browser, such as <code>'http://localhost:9222'</code>.</td></tr>
+<tr><td><code>cdpOptions</code></td><td></td><td>Options forwarded to <code>connectOverCDP</code>, including headers and connection timeout.</td></tr>
 <tr><td><code>expectTimeoutMs</code></td><td><code>5000</code></td><td>Timeout of <code>expect</code> assertions.</td></tr>
 <tr><td><code>actionTimeoutMs</code>, <code>navigationTimeoutMs</code></td><td>Playwright's</td><td>Default timeouts of the context.</td></tr>
 <tr><td><code>screenshot</code></td><td><code>'only-on-failure'</code></td><td><code>'off'</code>, <code>'on'</code> or <code>'only-on-failure'</code>. Full page, attached to the report.</td></tr>
@@ -115,6 +116,8 @@ Feature: Checkout journey
   { name: 'pixel', use: { playwright: { device: 'Pixel 7', context: { locale: 'de-DE' } } } },
 ],</cb>
 <p>Or without config changes: <code>npx bddr run --matrix browser=chromium,firefox,webkit</code>.</p>
+<p>See <a href="remote-browsers.html#playwright-websocket-walkthrough">Remote browsers</a> for WebSocket servers, authenticated Chromium CDP, and the experimental Playwright Grid connection.</p>
+<p>The <a href="remote-browsers.html#cloud-provider-examples">cloud provider examples</a> include complete BrowserStack and LambdaTest configs and a shared smoke scenario.</p>
 
 <h2>Run it</h2>
 <cb lang="bash">$ npx bddr run -D browser=firefox

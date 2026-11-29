@@ -1,4 +1,5 @@
 Feature: Projects
+  By default each project finishes before the next begins.
 
   @setup
   Scenario: seed

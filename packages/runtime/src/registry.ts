@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { createCucumberExpressionEngine } from './adapters/cucumber-expressions.js';
 import { destructuredNames, RESERVED, type FixtureDefinition, type FixtureOptions } from './fixtures.js';
 import type { CompiledStepPattern, ParameterTypeOptions, StepExpressionEngine } from './ports.js';
@@ -250,8 +251,11 @@ export function callerLocation(): string | undefined {
   const stack = new Error().stack?.split('\n').slice(1) ?? [];
   for (const frame of stack) {
     if (/[\\/](runtime)[\\/](src|dist)[\\/]/.test(frame) || frame.includes('node:internal')) continue;
-    const m = /\(?((?:file:\/\/)?[^()\s]+):(\d+):\d+\)?\s*$/.exec(frame);
-    if (m) return `${m[1]!.replace(/^file:\/\//, '')}:${m[2]}`;
+    const m = /(?:^\s*at (?:async )?|\()((?:file:\/\/|\/|[A-Za-z]:[\\/]|\\\\).+):(\d+):\d+\)?\s*$/.exec(frame);
+    if (m) {
+      const file = m[1]!;
+      return `${file.startsWith('file://') ? fileURLToPath(file) : file}:${m[2]}`;
+    }
   }
   return undefined;
 }

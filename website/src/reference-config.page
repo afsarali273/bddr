@@ -13,6 +13,7 @@ lede: All options go at the top level of defineConfig, and every one except prof
 <tr><td><code>language</code></td><td>string</td><td><code>'en'</code></td><td>Default Gherkin language.</td></tr>
 <tr><td><code>plugins</code></td><td>array</td><td></td><td>Package names, file paths, <code>[name, options]</code> pairs or plugin objects. See <a href="plugins.html">How plugins work</a>.</td></tr>
 <tr><td><code>projects</code></td><td>array</td><td></td><td>Run every selected scenario once per project: <code>{ name, tags?, features?, params?, use?, dependsOn? }</code>. See <a href="projects.html">Projects</a>.</td></tr>
+<tr><td><code>projectMode</code></td><td><code>'serial' | 'parallel'</code></td><td><code>'serial'</code></td><td>Run one project at a time, or let projects overlap using the same worker pool. See <a href="projects.html#project-execution-order">Project execution order</a>.</td></tr>
 </tbody></table></div>
 
 <h2>Selection and values</h2>

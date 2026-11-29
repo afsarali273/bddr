@@ -8,6 +8,7 @@ import { playwright } from '@bddr/playwright';
  *
  *   npx bddr                                 every project
  *   npx bddr --project firefox               firefox (+ setup, which it depends on)
+ *   npx bddr --profile smoke --project chromium --project firefox   one login check on both browsers
  *   npx bddr plan                            how many scenarios each project runs
  *   npx bddr --matrix browser=chromium,webkit  projects from params instead of the list below
  */
@@ -25,7 +26,11 @@ export default defineConfig({
   ],
   workers: 4,
   reporters: ['console', 'html:reports/report.html', 'junit:reports/junit.xml'],
-  groups: { checkout: { mode: 'serial' } }, // per project: chromium's and firefox's checkout groups run side by side
+  profiles: {
+    smoke: { tags: '@smoke', workers: 2, reporters: ['console', 'html:reports/smoke.html'] },
+    ci: { workers: 2, reporters: ['console', 'junit:reports/ci-junit.xml'] },
+  },
+  groups: { checkout: { mode: 'serial' } }, // one checkout scenario at a time within each project
   projects: [
     { name: 'setup', tags: '@setup' },
     { name: 'api', tags: '@api' },

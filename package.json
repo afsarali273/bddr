@@ -6,12 +6,13 @@
     "packages/core",
     "packages/runtime",
     "packages/reporters",
-    "packages/cli"
+    "packages/cli",
+    "extensions/vscode"
   ],
   "scripts": {
-    "build": "tsc -b packages/core packages/runtime packages/reporters packages/cli",
-    "clean": "tsc -b --clean packages/core packages/runtime packages/reporters packages/cli",
-    "typecheck": "tsc -b packages/core packages/runtime packages/reporters packages/cli && tsc -p tsconfig.test.json",
+    "build": "tsc -b packages/core packages/runtime packages/reporters packages/cli extensions/vscode && npm run bundle --workspace bddr-vscode",
+    "clean": "tsc -b --clean packages/core packages/runtime packages/reporters packages/cli extensions/vscode",
+    "typecheck": "tsc -b packages/core packages/runtime packages/reporters packages/cli extensions/vscode && tsc -p tsconfig.test.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "example": "node packages/cli/dist/bin.js run --config examples/basic/bddr.config.ts",

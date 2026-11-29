@@ -12,6 +12,7 @@
  *   ---
  *   <body html>  h2/h3 get ids automatically.
  *   <cb lang="ts" title="path">raw code, no escaping needed</cb>   -> code-block figure
+ *   <cb src="examples/.../file.ts"/>   -> code-block figure from a repository file
  *   <include src="diagrams/name.html"/>   -> inlines src/diagrams/name.html (made by tools/arch-diagrams.mjs)
  */
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
@@ -22,6 +23,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const template = readFileSync(join(root, 'docs/_template.html'), 'utf8');
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const slugify = (s) => s.toLowerCase().replace(/<[^>]+>/g, '').replace(/&[a-z]+;/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const codeBlock = (lang, title, code) =>
+  `<figure class="code-block"${title ? ` data-title="${esc(title)}"` : ''}><pre><code class="lang-${lang}">${esc(code)}</code></pre></figure>`;
 
 // Indent for readability, but never inside <pre> (it would change the code).
 const indent = (html) => html.split(/(<pre[\s\S]*?<\/pre>)/).map((part, i) => (i % 2 ? part : part.split('\n').map((l, j) => (j === 0 || !l ? l : '        ' + l)).join('\n'))).join('');
@@ -35,7 +38,11 @@ for (const file of files) {
   const meta = Object.fromEntries(head.trim().split('\n').map((l) => [l.slice(0, l.indexOf(':')).trim(), l.slice(l.indexOf(':') + 1).trim()]));
   let body = rest.join('---\n');
   body = body.replace(/<cb(?: lang="([^"]*)")?(?: title="([^"]*)")?>\n?([\s\S]*?)\n?<\/cb>/g, (_, lang = 'ts', title, code) =>
-    `<figure class="code-block"${title ? ` data-title="${esc(title)}"` : ''}><pre><code class="lang-${lang}">${esc(code)}</code></pre></figure>`);
+    codeBlock(lang, title, code));
+  body = body.replace(/<cb src="([^"]+)"\s*\/>/g, (_, path) => {
+    const lang = path.endsWith('.feature') ? 'gherkin' : path.endsWith('.json') ? 'json' : 'ts';
+    return codeBlock(lang, path, readFileSync(join(root, '..', path), 'utf8').trimEnd());
+  });
   body = body.replace(/<include src="([^"]+)"\s*\/>/g, (_, f) => readFileSync(join(root, 'src', f), 'utf8').trim());
   const used = new Set();
   body = body.replace(/<(h[23])(?![^>]*\sid=)([^>]*)>([\s\S]*?)<\/\1>/g, (_, tag, attrs, inner) => {

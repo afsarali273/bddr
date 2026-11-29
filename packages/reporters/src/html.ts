@@ -557,6 +557,51 @@ ${historyPanel ? `<div class="panel" id="tab-history">${historyPanel}</div>` : '
 (function(){
   var body=document.body,root=document.documentElement,q=document.getElementById('q'),projSel=document.getElementById('proj');
   var data={};try{data=JSON.parse(document.getElementById('bddr-data').textContent)}catch(e){}
+  var depSelect=document.getElementById('dep-choice');
+  if(depSelect){
+    const graph=JSON.parse(document.getElementById('dep-data').textContent);
+    const nodes=new Map(graph.choices.map(n=>[n.key,n]));
+    function append(parent,tag,text){
+      const el=document.createElement(tag);el.textContent=text;parent.appendChild(el);return el;
+    }
+    function reason(edge){
+      const via=edge.via||'';
+      if(via.startsWith('group-config:')) return 'Configured group dependency';
+      if(via.startsWith('serial:')) return 'Serial order within '+via.slice(7);
+      if(via.startsWith('project:')) return 'Project dependency on '+via.slice(8);
+      if(via.startsWith('requires:')) return '@requires:'+via.slice(9);
+      if(via==='Group configuration') return via;
+      return via ? '@dependsOn:'+via : 'Dependency';
+    }
+    function trace(key){
+      const node=nodes.get(key);
+      depSelect.value=key;
+      const path=document.getElementById('dep-path');path.replaceChildren();
+      function side(title,edges,other){
+        const col=append(path,'section','');append(col,'h4',title+' ('+edges.length+')');
+        for(const e of edges){
+          const dest=nodes.get(e[other]);
+          const button=append(col,'button',dest.label+(dest.project?' · '+dest.project:''));
+          button.onclick=()=>{trace(dest.key);depSelect.focus();};
+          append(col,'small',dest.status+' · '+reason(e)+' · '+(e.policyUnknown?'failure policy unrecorded':e.soft?'runs after failure':'requires success'));
+        }
+        if(!edges.length)append(col,'small','None in this run');
+      }
+      side('Waits for',graph.edges.filter(e=>e.to===key),'from');
+      const center=append(path,'section','');center.className='focus';
+      append(center,'h4',node.label);append(center,'small',[node.project,node.status].filter(Boolean).join(' · '));
+      if(node.source)append(center,'p',node.source);
+      if(node.href)append(center,'a','Open scenario result').href=node.href;
+      if(node.members.length){
+        const list=append(center,'details','');append(list,'summary',node.members.length+' group members');
+        for(const member of node.members)append(append(list,'p',''),'a',member.label).href=member.href;
+      }
+      side('Must finish before',graph.edges.filter(e=>e.from===key),'to');
+    }
+    depSelect.onchange=()=>trace(depSelect.value);
+    const initial=graph.choices.find(n=>n.status==='failed')||graph.choices.find(n=>n.key==='group:checkout')||graph.choices[0];
+    trace(initial.key);
+  }
   var TABS=['overview','results','execution','history'],current='overview',fi=-1;
   function $$(s){return Array.prototype.slice.call(document.querySelectorAll(s))}
   function on(id,fn){var el=document.getElementById(id);if(el)el.addEventListener('click',fn)}

@@ -90,6 +90,7 @@ Given('a mobile user', ({ playwright }) => { /* playwright.devices, selectors, _
 | `testIdAttribute` | `data-testid` | attribute used by `getByTestId` |
 | `connect` | | `{ wsEndpoint, options }`: `browserType.connect` instead of launching |
 | `cdpUrl` | | chromium only: `connectOverCDP` to a running browser |
+| `cdpOptions` | | options passed through to `connectOverCDP`, including `headers`, `timeout` and `slowMo` |
 | `expectTimeoutMs` | 5000 | timeout of `expect` assertions |
 | `actionTimeoutMs`, `navigationTimeoutMs` | Playwright's | context default timeouts |
 | `screenshot` | `'only-on-failure'` | `'off' \| 'on' \| 'only-on-failure'`; full page, attached to the report |
@@ -97,6 +98,9 @@ Given('a mobile user', ({ playwright }) => { /* playwright.devices, selectors, _
 | `video` | `'off'` | same values; saved under `outputDir/videos` |
 | `outputDir` | `'reports/playwright'` | relative to the working directory |
 | `reuseContext` | `'off'` | `'serial'`: every `@serial` feature shares one context and page |
+
+See [Remote browsers](../../docs/REMOTE-BROWSERS.md) for per-project cloud WebSocket endpoints, CDP authentication,
+and the experimental Selenium Grid launch path.
 
 ## One browser session per feature
 

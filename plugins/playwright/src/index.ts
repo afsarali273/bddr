@@ -44,6 +44,14 @@ type ExpectModule = typeof import('@playwright/test');
 export type Expect = ExpectModule['expect'];
 /** Options of `playwright.request.newContext()`. */
 export type APIRequestContextOptions = NonNullable<Parameters<APIRequest['newContext']>[0]>;
+/** Options of `chromium.connectOverCDP()`. */
+export interface CdpConnectionOptions {
+  headers?: Record<string, string>;
+  timeout?: number;
+  slowMo?: number;
+  /** Additional options supported by the installed Playwright version. */
+  [key: string]: unknown;
+}
 
 declare module '@bddr/runtime' {
   interface Fixtures {
@@ -83,10 +91,12 @@ export interface PlaywrightPluginOptions {
   device?: string;
   /** Attribute used by `getByTestId` (Playwright's default is 'data-testid'). */
   testIdAttribute?: string;
-  /** Use a browser that is already running: `browserType.connect(wsEndpoint)` (Playwright server, Selenium Grid-style farms). */
+  /** Connect to a Playwright-protocol WebSocket (a Playwright server or compatible cloud endpoint). */
   connect?: { wsEndpoint: string; options?: Record<string, unknown> };
   /** Chromium only: attach to a running browser over the DevTools protocol, e.g. 'http://localhost:9222'. */
   cdpUrl?: string;
+  /** Options for `connectOverCDP(cdpUrl, options)`, such as authentication headers and timeout. */
+  cdpOptions?: CdpConnectionOptions;
   /** Timeout of `expect(...)` assertions (ms); Playwright's default is 5000. */
   expectTimeoutMs?: number;
   /** Default timeout for actions (ms), `context.setDefaultTimeout`. */
@@ -173,7 +183,7 @@ export function createPlaywrightPlugin(
           if (o.connect) return type.connect(o.connect.wsEndpoint, o.connect.options);
           if (o.cdpUrl) {
             if (name !== 'chromium') throw new Error('@bddr/playwright: cdpUrl needs browser "chromium"');
-            return playwright.chromium.connectOverCDP(o.cdpUrl);
+            return playwright.chromium.connectOverCDP(o.cdpUrl, o.cdpOptions);
           }
           return type.launch({
             ...o.launch,

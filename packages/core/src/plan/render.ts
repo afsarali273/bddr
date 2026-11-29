@@ -3,6 +3,7 @@ import type { Plan } from './types.js';
 /** Plain-text plan: groups, then every node with its waits. */
 export function renderPlanText(plan: Plan): string {
   const out: string[] = [`Plan: ${plan.nodes.length} scenario(s), ${plan.groups.size} group(s), workers=${plan.workers}`];
+  if (plan.projectMode) out.push(`  project mode: ${plan.projectMode}${plan.projectOrder?.length ? ` (${plan.projectOrder.join(' -> ')})` : ''}`);
   for (const p of plan.projects ?? []) {
     const count = plan.nodes.filter((n) => n.project === p.name).length;
     const params = Object.entries(p.params).map(([k, v]) => `${k}=${v}`).join(' ');
@@ -50,6 +51,7 @@ const label = (s: string) => s.replace(/"/g, "'");
 export function renderPlanMermaid(plan: Plan): string {
   const idx = new Map(plan.nodes.map((n, i) => [n.id, mid(i)]));
   const out = ['flowchart LR'];
+  if (plan.projectMode) out.push(`  %% project mode: ${plan.projectMode}${plan.projectOrder?.length ? ` (${plan.projectOrder.join(' -> ')})` : ''}`);
   const inGroup = new Set<string>();
   for (const g of plan.groups.values()) {
     if (!g.members.length) continue;
@@ -80,10 +82,15 @@ export function planToJSON(plan: Plan) {
   return {
     workers: plan.workers,
     ...(plan.projects ? { projects: plan.projects } : {}),
+    ...(plan.projectMode ? { projectMode: plan.projectMode } : {}),
+    ...(plan.projectOrder ? { projectOrder: plan.projectOrder } : {}),
     groups: [...plan.groups.values()],
     nodes: plan.nodes.map((n) => ({
       id: n.id,
       name: n.scenario.name,
+      baseId: n.scenario.baseId ?? n.scenario.id,
+      featureName: n.scenario.feature.name,
+      ...(n.scenario.example ? { example: { index: n.scenario.example.index, sourceRow: n.scenario.example.sourceRow } } : {}),
       uri: n.scenario.uri,
       line: n.scenario.line,
       groups: n.groups,

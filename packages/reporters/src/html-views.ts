@@ -152,14 +152,15 @@ export function renderGraph(
   anchor: (id: string) => string,
   maxNodes = 150,
 ): string {
-  const edges: Array<{ from: string; to: string; soft: boolean }> = [];
+  const edges: Array<{ from: string; to: string; soft: boolean; via?: string; policyUnknown?: boolean }> = [];
+  const scenarioKey = (id: string) => `scenario:${id}`;
   const groupKey = (g: string) => `group:${g}`;
   const groupByName = new Map(groups.map((g) => [g.name, g]));
-  for (const sc of plan) for (const d of sc.dependsOn ?? []) edges.push({ from: d.id, to: sc.id, soft: d.soft });
-  for (const g of groups) for (const dep of g.dependsOn) edges.push({ from: groupKey(dep), to: groupKey(g.name), soft: false });
+  for (const sc of plan) for (const d of sc.dependsOn ?? []) edges.push({ from: scenarioKey(d.id), to: scenarioKey(sc.id), soft: d.soft, via: d.via });
+  for (const g of groups) for (const dep of g.dependsOn) edges.push({ from: groupKey(dep), to: groupKey(g.name), soft: g.onDependencyFailure === 'run', via: 'Group configuration', policyUnknown: !g.onDependencyFailure });
   if (!edges.length) return '';
 
-  const byId = new Map(plan.map((p) => [p.id, p]));
+  const byId = new Map(plan.map((p) => [scenarioKey(p.id), p]));
   const keys = new Set<string>();
   for (const e of edges) keys.add(e.from).add(e.to);
   const groupStatus = (name: string) => worstStatus((groupByName.get(name)?.members ?? []).map(statusOf));
@@ -167,7 +168,7 @@ export function renderGraph(
   for (const k of keys) {
     const isGroup = k.startsWith('group:');
     const name = isGroup ? k.slice(6) : (byId.get(k)?.name ?? k);
-    nodes.set(k, { key: k, label: isGroup ? `group ${name}` : name, kind: isGroup ? 'group' : 'scenario', status: isGroup ? groupStatus(name) : statusOf(k), layer: 0, row: 0 });
+    nodes.set(k, { key: k, label: isGroup ? `group ${name}` : name, kind: isGroup ? 'group' : 'scenario', status: isGroup ? groupStatus(name) : statusOf(byId.get(k)?.id ?? k), layer: 0, row: 0 });
   }
   // longest-path layering (the plan is acyclic; guard anyway)
   for (let pass = 0; pass < nodes.size; pass++) {
@@ -220,16 +221,27 @@ export function renderGraph(
       const box = `<rect x="${p.x}" y="${p.y}" width="${NW}" height="${NH}" rx="${n.kind === 'group' ? 13 : 4}" class="g-node g-${n.kind} gs-${n.status}"/><text x="${p.x + 10}" y="${p.y + 17}" class="g-label">${esc(label)}</text><title>${esc(
         `${n.label} (${n.key}) · ${n.status}`,
       )}</title>`;
-      return n.kind === 'scenario' && byId.has(n.key) ? `<a href="#${anchor(n.key)}" class="tl-link">${box}</a>` : `<g>${box}</g>`;
+      return n.kind === 'scenario' && byId.has(n.key) ? `<a href="#${anchor(byId.get(n.key)!.id)}" class="tl-link">${box}</a>` : `<g>${box}</g>`;
     })
     .join('');
-  const undrawn = plan.filter((p) => !keys.has(p.id)).length;
+  const undrawn = plan.filter((p) => !keys.has(scenarioKey(p.id))).length;
   const standalone = undrawn ? `<div class="legend">${undrawn} of ${plan.length} scenario${plan.length === 1 ? '' : 's'} ha${undrawn === 1 ? 's' : 've'} no dependencies and ${undrawn === 1 ? 'is' : 'are'} not drawn here.</div>` : '';
   const more = all.length > shown.length ? `<div class="legend">showing ${shown.length} of ${all.length} nodes</div>` : '';
-  return `<div class="graph-wrap"><svg class="graph" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Dependency graph">
+  const choices = all.map(n => {
+    const sc = byId.get(n.key);
+    return { key: n.key, label: n.label, status: n.status,
+      project: sc?.project ?? '', source: sc ? sc.uri + ':' + sc.line : '',
+      href: sc ? '#' + anchor(sc.id) : '', members: (n.kind === 'group' ? groupByName.get(n.key.slice(6))?.members ?? [] : []).map(id => ({ label: byId.get(scenarioKey(id))?.name ?? id, href: '#' + anchor(id) })) };
+  });
+  const traceData = JSON.stringify({choices, edges}).replace(/</g, '\\u003c');
+  return `<section id="dep-trace"><label>Trace a dependency <select id="dep-choice">
+    ${choices.map(n=>`<option value="${esc(n.key)}">${esc(n.label)}${n.project ? ' · '+esc(n.project) : ''} ${n.href ? '· '+esc(n.key.slice(9)) : ''}</option>`).join('')}</select></label>
+    <div id="dep-path" aria-live="polite"></div>
+    <script type="application/json" id="dep-data">${traceData}</script></section>
+    <details><summary>Full dependency graph</summary><div class="graph-wrap"><svg class="graph" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Dependency graph">
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="g-arrow"/></marker></defs>
 ${edgeSvg}${nodeSvg}</svg></div>${more}${standalone}
-<div class="legend">arrows point from a prerequisite to the scenario/group that waits for it · dashed = soft dependency · rounded = group</div>`;
+<div class="legend">arrows point from a prerequisite to the scenario/group that waits for it · dashed = soft dependency · rounded = group</div></details>`;
 }
 
 // ------------------------------------------------------------------ history
@@ -290,7 +302,7 @@ export const VIEW_CSS = `
 .legend{color:var(--muted);font-size:12px;margin:4px 0 8px}.lg{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 3px 0 8px;vertical-align:-1px}
 .lg.tb-passed{background:var(--passed)}.lg.tb-failed{background:var(--failed)}.lg.tb-skipped{background:var(--skipped)}
 .lg.tb-retried{background:repeating-linear-gradient(45deg,var(--failed) 0 2px,transparent 2px 5px)}
-.graph-wrap{overflow:auto;max-height:620px}.graph{font:12px system-ui,sans-serif;display:block}
+#dep-trace{padding:12px 0}#dep-choice{display:block;max-width:100%;margin:6px 0 16px;padding:6px;color:var(--fg);background:var(--card);border:1px solid var(--line)}#dep-path{display:grid;grid-template-columns:1fr 1fr 1fr;gap:24px}#dep-path section{min-width:0;border:1px solid var(--line);border-radius:8px;padding:12px;overflow-wrap:anywhere}#dep-path section{position:relative}@media(min-width:701px){#dep-path section+section:before{content:'→';position:absolute;left:-21px;top:40%;color:var(--muted)}}#dep-path h4{margin:0 0 8px}#dep-path button{display:block;text-align:left;background:transparent;color:var(--accent,var(--fg));border:0;text-decoration:underline;cursor:pointer;padding:5px 0}#dep-path small{display:block;color:var(--muted)}#dep-path .focus{background:var(--bg);border-top:3px solid var(--accent,var(--fg))}@media(max-width:700px){#dep-path{grid-template-columns:1fr}}.graph-wrap{overflow:auto;max-height:620px}.graph{font:12px system-ui,sans-serif;display:block}
 .g-node{fill:var(--card);stroke-width:2}.g-group{stroke-dasharray:0;fill:var(--bg)}.g-label{fill:var(--fg)}
 .gs-passed{stroke:var(--passed)}.gs-failed{stroke:var(--failed)}.gs-skipped,.gs-pending,.gs-undefined,.gs-ambiguous{stroke:var(--skipped)}
 .g-edge{fill:none;stroke:var(--muted);stroke-width:1.3}.g-edge.soft{stroke-dasharray:4 3}.g-arrow{fill:var(--muted)}

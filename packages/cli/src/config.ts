@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { ReporterSpec } from '@bddr/reporters';
-import type { GroupConfig, GroupMode, LogLevel } from '@bddr/core';
+import type { GroupConfig, GroupMode, LogLevel, ProjectMode } from '@bddr/core';
 
 /**
  * bddr.config.ts
@@ -110,6 +110,8 @@ export interface BddrOptions {
    * (repeatable) runs some; --matrix key=a,b builds projects from params instead.
    */
   projects?: ProjectConfig[];
+  /** 'serial' (default) runs one project at a time. 'parallel' lets projects share the worker pool concurrently. */
+  projectMode?: ProjectMode;
   /** Optional governance for `bddr validate`. Built-in orchestration/data tags are always allowed. */
   validation?: {
     /** Custom tag keys allowed by the project, without `@` (for example `smoke`, `owner`). */
@@ -121,7 +123,7 @@ export interface BddrOptions {
 export const OPTION_KEYS = [
   'features', 'steps', 'tags', 'name', 'reporters', 'params', 'stepTimeoutMs', 'failFast', 'strict',
   'language', 'dataDir', 'workers', 'groups', 'defaultMode', 'featureMode', 'logLevel', 'retry', 'scenarioTimeout', 'runTimeout', 'pool', 'validation', 'history', 'plugins',
-  'projects',
+  'projects', 'projectMode',
 ] as const;
 
 /**

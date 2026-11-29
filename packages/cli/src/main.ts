@@ -1,13 +1,14 @@
+import { text as readStream } from 'node:stream/consumers';
 import { parseArgs } from 'node:util';
 import { readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BDDR_VERSION, explainNode, parseSpecFile, planToJSON, renderPlanMermaid, renderPlanText, selectScenarios } from '@bddr/core';
 import { applySetOverrides, DEFAULTS, loadConfig, UsageError } from './config.js';
 import { watchLoop } from './watch.js';
 import { buildLivingDocs, discoverSpecs, historyReport, loadSupportCode, makeDataLoader, prepareRun, registerTypeScriptLoader, reportFromEvents, runBddr } from './run.js';
 import { formatValidation, validateProject } from './validate.js';
-import { buildStepCatalogue, formatStepCatalogue } from './catalogue.js';
+import { buildFileBindings, buildStepCatalogue, formatStepCatalogue } from './catalogue.js';
 import type { Reporter } from '@bddr/reporters';
 
 const HELP = `bddr ${BDDR_VERSION}
@@ -17,6 +18,7 @@ Usage:
   bddr list  [paths...] [options]    List selected scenarios with ids and tags, without running
   bddr snippets [paths...] [options] Print ready-to-paste code for every undefined step (runs nothing)
   bddr steps [--json] [options]      List every step, hook and fixture the support code registers, with file:line (for editors and tools)
+             --json --bindings <file>  Include compiled step lines, owning scenarios and matching definition IDs
   bddr validate [paths...] [options] Static checks: specs, plan, steps, hooks and unused definitions
   bddr history [--top <n>]           Flakiest and slowest scenarios from the recorded run history (config history: true)
   bddr docs [paths...] [options]     Living documentation: the spec folders as one HTML page (README.md per folder is the intro)
@@ -27,6 +29,8 @@ Usage:
              --plan-format text|json|mermaid    --explain <scenario id>
 
 Options:
+      --scenario-id <id>      Select a scenario, optionally a project copy (run/plan; repeatable)
+      --stdin                 Read the feature text from stdin (steps --bindings or validate --json <file>)
   -c, --config <file>     Config file (default: bddr.config.{ts,mts,js,mjs,json} in cwd)
   -p, --profile <name>    Use a profile from the config
   -t, --tags <expr>       Tag expression, e.g. "@smoke and not @wip"
@@ -65,7 +69,7 @@ Options:
 Exit codes: 0 passed, 1 failed, 2 usage/config/parse error.
 `;
 
-export async function main(argv: string[]): Promise<number> {
+export async function main(argv: string[], signal?: AbortSignal): Promise<number> {
   const noStrict = argv.includes('--no-strict');
   const noDeps = argv.includes('--no-deps');
   const args = argv.filter((a) => a !== '--no-strict' && a !== '--no-deps');
@@ -102,6 +106,9 @@ export async function main(argv: string[]): Promise<number> {
         'rerun-failed': { type: 'string' },
         'fail-on-warnings': { type: 'boolean' },
         json: { type: 'boolean' },
+        stdin: { type: 'boolean' },
+        'scenario-id': { type: 'string', multiple: true },
+        bindings: { type: 'string' },
         project: { type: 'string', multiple: true },
         matrix: { type: 'string', multiple: true },
         top: { type: 'string' },
@@ -134,6 +141,13 @@ export async function main(argv: string[]): Promise<number> {
   }
 
   try {
+    if (values.stdin && !(command === 'steps' && values.bindings && values.json || command === 'validate' && paths.length === 1 && values.json)) {
+      throw new UsageError('--stdin requires steps --json --bindings <file> or validate --json <file>');
+    }
+    if (values['scenario-id'] && (!['run','plan'].includes(command) || values['rerun-failed'])) {
+      throw new UsageError('--scenario-id applies to run or plan and cannot be combined with --rerun-failed');
+    }
+    const overlay = values.stdin ? await readStream(process.stdin) : undefined;
     const params: Record<string, string> = {};
     for (const d of values.define ?? []) {
       const i = d.indexOf('=');
@@ -146,6 +160,17 @@ export async function main(argv: string[]): Promise<number> {
       const loaded = await loadConfig(values.config, process.cwd(), values.profile);
       const registry = await loadSupportCode(loaded.rootDir, loaded.options, true);
       const catalogue = buildStepCatalogue(registry, loaded.rootDir);
+      if (values.bindings !== undefined) {
+        if (!values.json) throw new UsageError('--bindings requires steps --json');
+        const file = resolve(values.bindings);
+        const uri = relative(loaded.rootDir, file).split(sep).join('/');
+        const spec = await parseSpecFile(overlay ?? await readFile(file, 'utf8'), uri, {
+          dataLoader: makeDataLoader(loaded.rootDir, loaded.options, values.profile),
+          ...(loaded.options.language ? { language: loaded.options.language } : {}),
+        });
+        process.stdout.write(JSON.stringify({ ...catalogue, bindings: buildFileBindings(registry, spec) }) + '\n');
+        return 0;
+      }
       process.stdout.write(values.json ? `${JSON.stringify(catalogue, null, 2)}\n` : formatStepCatalogue(catalogue));
       return 0;
     }
@@ -198,6 +223,7 @@ export async function main(argv: string[]): Promise<number> {
       throw new UsageError(`--log-level must be debug, info, warn, error or silent (got "${logLevel}")`);
     }
     const common = {
+      ...(values['scenario-id'] ? { scenarioIds: [...new Set(values['scenario-id'])] } : {}),
       ...(values.set ? { sets: values.set } : {}),
       ...(logLevel ? { logLevel: logLevel as 'debug' } : {}),
       ...(values.project ? { projects: values.project } : {}),
@@ -209,6 +235,7 @@ export async function main(argv: string[]): Promise<number> {
     if (workers !== undefined && (!Number.isInteger(workers) || workers < 1)) throw new UsageError(`--workers expects a positive integer, got "${values.workers}"`);
     if (command === 'validate') {
       const result = await validateProject({
+        ...(overlay !== undefined ? { overlay: { file: resolve(paths[0]!), source: overlay } } : {}),
         ...common,
         ...(values.config ? { config: values.config } : {}),
         ...(values.profile ? { profile: values.profile } : {}),
@@ -217,7 +244,7 @@ export async function main(argv: string[]): Promise<number> {
         ...(values.name ? { name: values.name } : {}),
         ...(workers ? { workers } : {}),
       });
-      process.stdout.write(formatValidation(result));
+      process.stdout.write(values.json ? JSON.stringify(result) + '\n' : formatValidation(result));
       return result.errors || (values['fail-on-warnings'] && result.warnings) ? 1 : 0;
     }
     if (command === 'plan') {
@@ -265,6 +292,7 @@ export async function main(argv: string[]): Promise<number> {
     }
 
     const outcome = await runBddr({
+      ...(signal ? { signal } : {}),
       ...common,
       ...(values.config ? { config: values.config } : {}),
       ...(values.profile ? { profile: values.profile } : {}),

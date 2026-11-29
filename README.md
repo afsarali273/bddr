@@ -260,6 +260,7 @@ Paths accept files, folders, globs and `file.feature:LINE`. Exit codes: 0 passed
 | `examples/resilience` | Scenario/group retry, flaky, quarantine, soft assertions, time budget |
 | `examples/playwright-showcase` | Standalone real project: 125 Playwright UI/API scenarios across 13 feature files, run entirely by bddr |
 | `examples/selenium-showcase` | The same idea with Selenium WebDriver |
+| `extensions/vscode` | [VS Code extension](extensions/vscode/README.md) for bddr authoring, glue navigation, runs and debugging |
 | `website` | Static documentation site (`website/docs/*.html`, authored in `website/src/*.page`) |
 | `docs` | Implementation notes, progress log, decisions, roadmap |
 

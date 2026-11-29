@@ -114,7 +114,9 @@ Tags: `@group:<name>`, `@id:<id>`, `@dependsOn:<id|group:name>[:soft]`, `@lock:<
 - [x] History store (`history` config, `.bddr/history`, keep N) + flakiness score + `bddr history`
 - [x] Cucumber Messages adapter (ADR-007): `-f messages[:file]`
 - [x] Interactive debug mode: `--debug` (pause on failure), `--debug-step`, `--inspect`
-- [ ] VS Code extension + language server (step completion, go to definition)
+- [x] VS Code TypeScript preview: contextual tag help, step completion, glue navigation, run selection, run settings and debugging
+- [x] VS Code Test Explorer, named configurations, language server and configurable native launch adapters ([plan](design/vscode.md))
+- [ ] Verify Java and Python runner integration and cross-platform extension hosts
 - [x] Watch mode: `--watch`
 - [x] CI sharding by duration: `--shard i/n`
 
@@ -134,8 +136,10 @@ in TS/Java; the annotated document is the report. Design note: [design/code-link
 
 - [ ] Plugin API (data loaders, reporters, parameter types, retry analyzers, plan modifiers)
 - [x] Projects: one run under several configurations (browsers, devices, environments), core-owned, plugins read `use.<name>` (ADR-029, `docs/design/projects.md`)
+- [x] Serial project batches by default, with parallel groups inside projects and opt-in parallel projects (ADR-031)
 - [x] Reusable Playwright integration package: `plugins/playwright` (browser per worker, page per scenario, failure screenshots and traces)
 - [x] Selenium plugin (`plugins/selenium`) and axios plugin (`plugins/axios`)
+- [x] Remote browser connections for Playwright and Selenium, with provider capability passthrough (ADR-030)
 - [x] Documentation site (`website/`), published to GitHub Pages by a workflow
 - [x] Publish to npm under `@bddr`; remove the "Not on npm yet" notes
 - [ ] HTTP step library (Karate-style JSON matching)

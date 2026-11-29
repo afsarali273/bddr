@@ -60,6 +60,7 @@ starts nothing. Groups, dependencies, locks, `--pool process`, `--shard` and `--
 | `headless` | `true` | `-D headed=true` overrides (safari has no headless mode) |
 | `args` | | extra browser command line arguments (`'--lang=de'`, `'--incognito'` ...) |
 | `capabilities` | | extra W3C capabilities; vendor `args` are combined with the ones above |
+| `capabilityMode` | `'merge'` | `'passthrough'` sends provider-supplied capabilities to the remote WebDriver client without injecting browser options |
 | `server` | | remote endpoint (Selenium Grid, a cloud provider): `'http://grid:4444'`; `-D server=` overrides |
 | `baseURL` | | base of `open('/path')`; `-D baseURL=` overrides |
 | `windowSize` | | `{ width, height }` |
@@ -71,6 +72,8 @@ starts nothing. Groups, dependencies, locks, `--pool process`, `--shard` and `--
 The plugin uses the `selenium-webdriver` of your project (so your own `import { until } from 'selenium-webdriver'` and the driver
 share one copy; Selenium checks conditions with `instanceof`). Selenium Manager (bundled with selenium-webdriver) finds or downloads the browser driver; nothing to install by hand
 for chrome, firefox and edge.
+
+See [Remote browsers](../../docs/REMOTE-BROWSERS.md) for Selenium Grid, cloud capabilities and per-project examples.
 
 ## One browser session per feature
 

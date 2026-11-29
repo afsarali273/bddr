@@ -31,4 +31,21 @@ npx bddr plan              # what each project runs
 npx bddr --matrix browser=chromium,webkit   # projects from params instead of the config list
 ```
 
+## Profiles and projects together
+
+The `smoke` profile applies a tag filter, sets two workers, and writes `reports/smoke.html`. Select Chromium and
+Firefox to run the smoke login once on each browser. Their shared `setup` dependency runs once first.
+
+```bash
+npx bddr plan --profile smoke --project chromium --project firefox
+npx bddr run --profile smoke --project chromium --project firefox
+npx bddr run --profile ci --project firefox
+```
+
+The smoke run passed three scenarios and ten steps. The CI run used the same Firefox project, ran six scenarios
+including setup, and wrote `reports/ci-junit.xml`.
+
+Projects run one at a time by default. The active project keeps all the configured worker slots. To let browsers
+overlap in that same pool, add `--set projectMode=parallel` to the run command.
+
 After bddr 0.2.0 is on npm, the `file:` dependencies in `package.json` can become `^0.2.0`.

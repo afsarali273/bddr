@@ -23,6 +23,7 @@
   },
   "include": [
     "packages/*/test/**/*.ts",
+    "extensions/*/test/**/*.ts",
     "conformance/**/*.ts",
     "examples/**/*.ts",
     "vitest.config.ts"

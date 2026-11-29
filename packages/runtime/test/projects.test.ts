@@ -91,13 +91,62 @@ describe('projects: executor', () => {
       if (ctx.project!.name === 'bad') throw new Error('no login here');
     });
     r.defineStep('I read the session', () => {});
-    const { result } = await run(r, [{ name: 'good' }, { name: 'bad' }]);
+    const { result } = await run(r, [{ name: 'bad' }, { name: 'good' }]);
     expect(Object.fromEntries(result.scenarioStatuses)).toEqual({
       'login@good': 'passed',
       'login@bad': 'failed',
       'shop.feature::buy@good': 'passed',
       'shop.feature::buy@bad': 'skipped',
     });
+  });
+
+  it.each(['serial', 'parallel'] as const)('keeps parallel groups concurrent with %s project scheduling', async (projectMode) => {
+    const scenarios = parseSpec(`@group:checkout
+Feature: Checkout
+  Scenario: one
+    Given I check out
+  Scenario: two
+    Given I check out
+`, 'checkout.feature').scenarios;
+    const plan = buildPlan(scenarios, scenarios, {
+      projects: [{ name: 'chromium' }, { name: 'firefox' }], projectMode, workers: 2,
+      groups: { checkout: { mode: 'parallel', workers: 2 } },
+    });
+    const registry = new SupportRegistry();
+    const active = new Map<string, string>();
+    const overlap: string[][] = [];
+    registry.defineStep('I check out', async (ctx: StepContext) => {
+      active.set(ctx.scenario.id, ctx.project!.name);
+      if (active.size === 2) overlap.push([...active.values()]);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      active.delete(ctx.scenario.id);
+    });
+    const result = await new Executor({ registry, plan, bus: new EventBus() }).execute(scenarios);
+    expect(result.success).toBe(true);
+    if (projectMode === 'serial') expect(overlap).toEqual([['chromium', 'chromium'], ['firefox', 'firefox']]);
+    else expect(overlap.some(([left, right]) => left !== right)).toBe(true);
+  });
+
+  it('settles group retries before moving to another project', async () => {
+    const scenarios = parseSpec(`Feature: Checkout
+  @id:checkout @group:checkout
+  Scenario: buy
+    Given I check out
+`, 'checkout.feature').scenarios;
+    const plan = buildPlan(scenarios, scenarios, {
+      projects: [{ name: 'chromium' }, { name: 'firefox' }], workers: 2,
+      groups: { checkout: { retry: 1 } },
+    });
+    const registry = new SupportRegistry();
+    const attempts: string[] = [];
+    registry.defineStep('I check out', (ctx: StepContext) => {
+      const { id, attempt } = ctx.scenario;
+      attempts.push(`${id}:${attempt}`);
+      if (id === 'checkout@chromium' && attempt === 1) throw new Error('retry the group');
+    });
+    const result = await new Executor({ registry, plan, bus: new EventBus() }).execute(scenarios);
+    expect(result.success).toBe(true);
+    expect(attempts).toEqual(['checkout@chromium:1', 'checkout@chromium:2', 'checkout@firefox:1']);
   });
 });
 

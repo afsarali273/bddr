@@ -465,8 +465,8 @@ describe('events describe the dependencies', () => {
     const t = await exec(feature('Ev', [sc('a', '', 'Given ok'), sc('b', '@dependsOn:a', 'Given ok'), sc('c', '@dependsOn:b:soft', 'Given ok')]), { select: ['b', 'c'] });
     const ready = t.events.find((e) => e.type === 'planReady')!;
     const planned = (ready as Extract<BddrEvent, { type: 'planReady' }>).scenarios;
-    expect(planned.find((s) => s.id === 'b')!.dependsOn).toEqual([{ id: 'a', soft: false }]);
-    expect(planned.find((s) => s.id === 'c')!.dependsOn).toEqual([{ id: 'b', soft: true }]);
+    expect(planned.find((s) => s.id === 'b')!.dependsOn).toEqual([{ id: 'a', soft: false, via: 'a' }]);
+    expect(planned.find((s) => s.id === 'c')!.dependsOn).toEqual([{ id: 'b', soft: true, via: 'b' }]);
     expect(planned.find((s) => s.id === 'a')!.pulledInBy).toEqual(['b']);
   });
 });

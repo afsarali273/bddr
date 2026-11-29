@@ -8,6 +8,10 @@ Source: `packages/runtime/src/fixtures.ts` (engine), `api.ts` (`defineFixture`, 
 `cli/src/run.ts` (`loadPlugins`). Tests: `runtime/test/fixtures.test.ts`, `cli/test/fixtures.test.ts` (project
 `cli/test/fixtures/fixtures-project`, a fake browser plugin run inline, in the process pool and sharded).
 
+The [fixture guide](../website/docs/fixtures.html) shows full runnable files from [examples/fixtures](../examples/fixtures/README.md)
+for scenario isolation, failure attachments and shared feature state. It also includes the complete
+[Playwright example](../examples/playwright-offline/README.md) for page-object injection, API requests and a shared browser journey.
+
 ## Define
 
 ```ts
@@ -30,8 +34,11 @@ declare module '@bddr/runtime' {              // types for ctx.page, ({ page }) 
 | scope | lifetime |
 |---|---|
 | `'scenario'` (default) | one per scenario attempt; a retry gets a fresh one; torn down when the scenario ends |
-| `'feature'` | one per feature in a worker process, created on first use (also from `BeforeFeature` hooks), torn down when the feature ends, after `AfterFeature`. A `@serial` feature always runs in one worker process (scheduler affinity in the process pool), so the value really is shared by all its scenarios. In a parallel feature, scenarios running at the same time get the same value |
+| `'feature'` | one per feature in a worker process, created on first use (also from `BeforeFeature` hooks), torn down when the feature ends, after `AfterFeature`. A `@serial` feature keeps its scenarios on one worker process. In a parallel feature, scenarios on the same process share the value |
 | `'worker'` | one per worker **process**, created on first use, torn down after `AfterWorker` hooks. Pool `inline` = one process, so concurrent scenarios share it; pool `process` = one per worker process |
+
+With projects, worker and feature fixture caches are also scoped to each project. Worker fixtures still close at the end
+of the worker lifecycle when projects run one at a time.
 
 Fixtures may depend on other fixtures by destructuring them (or by reading `ctx.name` in the body). A fixture may use
 fixtures of the same or a longer scope: scenario -> feature -> worker, never the other way round.

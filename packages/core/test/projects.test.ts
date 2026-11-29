@@ -143,4 +143,16 @@ describe('projects: plan', () => {
     expect(p.projects).toBeUndefined();
     expect(p.nodes.map((n) => n.id)).toContain('login');
   });
+
+  it('plans serial project batches by default, bringing prerequisites forward', () => {
+    const configs = [{ name: 'app', dependsOn: ['seed'] }, { name: 'other' }, { name: 'seed' }];
+    const p = plan(configs);
+    expect(p.projects!.map((p) => p.name)).toEqual(['app', 'other', 'seed']);
+    expect(planToJSON(p)).toMatchObject({ projectMode: 'serial', projectOrder: ['seed', 'app', 'other'] });
+    expect(p.byId.get('login@other')!.deps).toEqual([]);
+    expect(renderPlanText(p)).toContain('project mode: serial (seed -> app -> other)');
+    const concurrent = plan(configs, all(), { projectMode: 'parallel' });
+    expect(concurrent.projectMode).toBe('parallel');
+    expect(concurrent.projectOrder).toBeUndefined();
+  });
 });

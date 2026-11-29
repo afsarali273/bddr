@@ -40,7 +40,7 @@
       <article class="doc-content">
         <p class="breadcrumb"><a href="../index.html">bddr</a> / Orchestration</p>
         <h1>Projects (several browsers, devices or environments)</h1>
-        <p class="lede">A project is one configuration of your run. bddr runs every selected scenario once per project, in one run with one report. The core knows nothing about browsers; each plugin reads its own settings from the project.</p>
+        <p class="lede">A project is a named target, such as a browser, device, or environment. bddr runs matching scenarios once per selected project and combines the results in one run.</p>
 
 <h2 id="define-projects">Define projects</h2>
         <figure class="code-block" data-title="bddr.config.ts"><pre><code class="lang-ts">import { defineConfig } from '@bddr/cli';
@@ -67,6 +67,49 @@ export default defineConfig({
         <tr><td><code>dependsOn</code></td><td>Projects that must finish first. If one of their scenarios fails, this project's scenarios are skipped.</td></tr>
         </table>
         <p>Without <code>projects</code> nothing changes: ids, reports and history stay exactly as before.</p>
+
+        <h2 id="project-execution-order">Project execution order</h2>
+        <p>By default, <code>projectMode: 'serial'</code> finishes one project before starting the next. Projects follow config order, with prerequisites moved ahead of their dependents. Inside the active project, scenarios and groups still use the full worker pool and follow their existing parallel, serial, and exclusive rules.</p>
+        <figure class="code-block"><pre><code class="lang-bash">$ npx bddr plan
+$ npx bddr run --set projectMode=parallel</code></pre></figure>
+        <p>Set <code>projectMode: 'parallel'</code> in the config or a profile when you want projects to overlap. They share the same <code>workers</code> limit, and project dependencies still apply. A failed project only blocks its dependents unless a run-wide option such as <code>--fail-fast</code> stops the run.</p>
+        <p>Serial mode applies within one run, including a single CI shard. Scenario and group retries finish within their project batch. Worker-scoped fixtures still close at worker shutdown. See <a href="groups.html#use-groups-with-projects">Use groups with projects</a> for a checkout and payments example.</p>
+
+        <h2 id="profiles-vs-projects">Profiles vs projects</h2>
+        <div class="table-wrap"><table>
+        <thead><tr><th>Use</th><th>Choose it for</th><th>How to select it</th></tr></thead>
+        <tbody>
+        <tr><td><a href="profiles.html">Profile</a></td><td>Run-wide settings such as a smoke tag filter, worker count, or CI reporters.</td><td><code>--profile smoke</code>. Choose one profile per invocation.</td></tr>
+        <tr><td>Project</td><td>A target with its own scenario selection, browser or device settings, and parameters.</td><td><code>--project chromium --project firefox</code>. Select one or several targets.</td></tr>
+        </tbody></table></div>
+        <p>Use both when you want the same run settings on several targets. bddr applies the profile, then selects projects from the resulting config. If a profile defines its own <code>projects</code> array, it replaces the base list. A profile that leaves <code>projects</code> unset keeps the base list.</p>
+
+        <h3 id="run-a-smoke-profile-on-two-browsers">Run a smoke profile on two browsers</h3>
+        <p>The runnable <code>examples/playwright-projects</code> suite has a <code>smoke</code> profile and separate Chromium and Firefox projects. The config excerpt below shows the smoke filter, two-worker limit, and both browser targets. The <code>setup</code> project checks that the demo shop is up before either browser runs.</p>
+        <figure class="code-block" data-title="examples/playwright-projects/bddr.config.ts · excerpt"><pre><code class="lang-ts">profiles: {
+  smoke: { tags: '@smoke', workers: 2, reporters: ['console', 'html:reports/smoke.html'] },
+  ci: { workers: 2, reporters: ['console', 'junit:reports/ci-junit.xml'] },
+},
+projects: [
+  { name: 'setup', tags: '@setup' },
+  { name: 'chromium', dependsOn: ['setup'], tags: '@ui', use: { playwright: { browser: 'chromium' } } },
+  { name: 'firefox', dependsOn: ['setup'], tags: '@ui', use: { playwright: { browser: 'firefox' } } },
+  // The example config also defines API and mobile projects.
+],</code></pre></figure>
+        <p>From <code>examples/playwright-projects</code>, after installing the dependencies and browsers listed in its README, inspect the plan and run it.</p>
+        <figure class="code-block"><pre><code class="lang-bash">$ npx bddr plan --profile smoke --project chromium --project firefox
+$ npx bddr run --profile smoke --project chromium --project firefox</code></pre></figure>
+        <figure class="code-block" data-title="Actual serial-project smoke run · console excerpt"><pre><code class="lang-text">  ✔ Health check [setup] :5 200ms
+  ✔ Correct password [chromium] :5 445ms
+  ✔ Correct password [firefox] :5 1440ms
+
+3 scenarios (3 passed)
+10 steps (10 passed)
+2.28s
+
+PASSED</code></pre></figure>
+        <p>The positive login is tagged <code>@smoke</code> and runs once on each browser. bddr pulls in the setup dependency once, even though it has no <code>@smoke</code> tag. Open <code>reports/smoke.html</code> to see all three results.</p>
+        <p>To use the CI reporters with the whole Firefox suite, run <code>npx bddr run --profile ci --project firefox</code>. This passed six scenarios including setup and wrote <code>reports/ci-junit.xml</code>. To see which projects are eligible when you omit <code>--project</code>, run <code>npx bddr plan --profile smoke</code>. It also shows the mobile smoke copy.</p>
 
         <h2 id="what-runs-where">What runs where</h2>
         <p>Each copy of a scenario gets the id <code>&lt;id&gt;@&lt;project&gt;</code>, for example <code>checkout@firefox</code>. Inside a project everything works as without projects:</p>
@@ -131,6 +174,7 @@ export default definePlugin({
           <li><code>examples/playwright-projects</code>: setup, API, Chromium, Firefox and a Pixel 7 project, offline.</li>
           <li><code>examples/selenium-projects</code>: setup, Chrome, Firefox and a narrow Chrome window, offline; add <code>-D server=...</code> for a Grid.</li>
         </ul>
+        <p>See <a href="remote-browsers.html">Remote browsers</a> for project configurations that target a Grid, a cloud WebDriver endpoint, or a Playwright server.</p>
 
         <h2 id="not-covered-yet">Not covered yet</h2>
         <ul>

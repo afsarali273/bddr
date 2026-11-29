@@ -15,6 +15,6 @@
     "broken@staging": "failed",
     "projects.feature::after-broken@staging": "skipped"
   },
-  "trace": ["seed", "env=staging [staging]", "env=prod [prod]", "env=staging [staging]"],
+  "trace": ["seed", "env=staging [staging]", "env=staging [staging]", "env=prod [prod]"],
   "success": false
 }

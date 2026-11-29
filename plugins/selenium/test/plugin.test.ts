@@ -1,4 +1,5 @@
 import { strict as assert } from 'node:assert';
+import { createServer } from 'node:http';
 import { afterEach, describe, it } from 'node:test';
 import { EventBus, buildPlan, parseSpec, type BddrEvent, type ProjectSpec } from '@bddr/core';
 import { Executor, Given, getGlobalRegistry, resetGlobalRegistry } from '@bddr/runtime';
@@ -51,10 +52,10 @@ function fakeSelenium() {
   return { calls, load: async () => ({ Builder }) as never };
 }
 
-async function run(options: SeleniumPluginOptions, src: string, params: Record<string, string> = {}, workers = 1, projects?: ProjectSpec[]) {
+async function run(options: SeleniumPluginOptions, src: string, params: Record<string, string> = {}, workers = 1, projects?: ProjectSpec[], load?: Parameters<typeof createSeleniumPlugin>[0]) {
   resetGlobalRegistry();
   const fake = fakeSelenium();
-  await createSeleniumPlugin(fake.load).setup(options);
+  await createSeleniumPlugin(load ?? fake.load).setup(options);
   Given('I open {string}', async ({ open }, path: string) => open(path));
   Given('the driver fails', ({ driver }) => {
     throw new Error(`failed on driver ${String((driver as unknown as { id: number }).id)}`);
@@ -88,6 +89,39 @@ describe('@bddr/selenium', () => {
     assert.ok(calls.includes('start 1 chrome args=--headless=new server=http://grid:4444'));
     assert.ok(calls.includes('start 2 firefox server=http://grid:4444'));
     assert.ok(calls.includes('get 2 https://de.shop.test/a'));
+  });
+
+  it('passes provider capabilities through to a remote WebDriver session and quits it', async () => {
+    const requests: string[] = [];
+    const payloads: Record<string, unknown>[] = [];
+    const grid = createServer(async (req, res) => {
+      requests.push(`${req.method} ${req.url}`);
+      let body = '';
+      for await (const part of req) body += String(part);
+      if (req.url === '/wd/hub/session') payloads.push(JSON.parse(body).capabilities.alwaysMatch);
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ value: req.url === '/wd/hub/session' ? { sessionId: 'remote-test', capabilities: {} } : null }));
+    });
+    await new Promise<void>((resolve, reject) => grid.listen(0, '127.0.0.1', resolve).once('error', reject));
+    try {
+      const address = grid.address();
+      assert.ok(address && typeof address === 'object');
+      const server = `http://127.0.0.1:${address.port}/wd/hub`;
+      const capabilities = {
+        browserName: 'provider-browser', browserVersion: '123', platformName: 'Linux', webSocketUrl: true,
+        'provider:options': { video: true, tunnel: { name: 'ci' }, tags: ['ui', 'smoke'] },
+        'goog:chromeOptions': { prefs: { 'download.default_directory': '/downloads' } },
+      };
+      const { result, errors } = await run({ args: ['--incognito'] }, 'Feature: F\n  Scenario: one\n    Given I open "/a"\n', { browser: 'chrome' }, 1, [
+        { name: 'cloud', use: { selenium: { baseURL: 'https://shop.test', server, capabilities, capabilityMode: 'passthrough' } } },
+      ], () => import('selenium-webdriver'));
+      assert.equal(result.success, true, errors.join('\n'));
+      const { 'se:remoteUrl': _seleniumMetadata, ...providerPayload } = payloads[0]!;
+      assert.deepEqual(providerPayload, capabilities);
+      assert.deepEqual(requests, ['POST /wd/hub/session', 'POST /wd/hub/session/remote-test/url', 'DELETE /wd/hub/session/remote-test']);
+    } finally {
+      await new Promise<void>((resolve, reject) => grid.close((error) => error ? reject(error) : resolve()));
+    }
   });
 
   it('a headless driver per scenario, quit after each', async () => {

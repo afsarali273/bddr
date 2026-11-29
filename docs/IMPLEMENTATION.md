@@ -355,7 +355,12 @@ parent (coordinator)                                   worker process wK (forked
   `<g>@<p>` (with `baseName`/`project`), `order = order * nProjects + projectIndex`. Locks/exclusive unchanged (global).
   Project `dependsOn`: every node gets hard deps on every node of the other project (`via: project:<name>`); with
   `withDeps` the dependency project is pulled in whole. Errors are de-duplicated; one seen in only some projects gets
-  ` (project a, b)`. `plan.projects` carries `{ name, params, use, dependsOn }`.
+  ` (project a, b)`. `plan.projects` carries `{ name, params, use, dependsOn }`. In serial mode the dependency cycle
+  walk also supplies the prerequisite-first `projectOrder` for projects with scenarios in the plan.
+- **Scheduler.** `projectOrder` partitions candidates into batches. The scheduler retains results across batches for
+  explicit project dependencies and waits for the current batch's scenario and group retries before advancing.
+  `projectMode: 'parallel'` uses one batch with all candidates. Both modes use the same worker slots, locks, and
+  group limits. Process-pool affinity keys include the project so two projects' serial features have separate chains.
 - **Executor.** Feature and rule scope keys include the project (`featureKey`, `ruleKey`). Group hooks filter and
   `ctx.groups`/`groupName` use the group's `baseName`; events use the namespaced name plus `project`. A `ProjectState`
   per project (`'' ` = none) holds frozen params (`{...opts.params, ...project.params}`), `ctx.project` and its own
@@ -399,7 +404,8 @@ plugin. Automatic failure-only trace capture still belongs to that package-level
 | `history` config, write after the run, previous runs injected into `html` reporters, `bddr history` | `cli/src/run.ts` (`historySettings`, `withHistory`, `historyReport`), `cli/src/main.ts` |
 | `workerStarted` event (fork → ready) | `runtime/src/pool.ts` |
 | `waitedForMs` on `scenarioStarted` (scheduler records when a node became ready; passed to `runNode`, over IPC for the process pool) | `runtime/src/scheduler.ts`, `executor.ts`, `pool.ts` |
-| Step catalogue (`bddr steps [--json]`): steps, hooks, fixtures with project-relative `file:line`, no absolute paths | `cli/src/catalogue.ts`, `cli/src/main.ts` |
+| Step catalogue (`bddr steps [--json]`): steps, hooks and fixtures with source positions. Optional `--bindings <file>` adds compiled step lines, owning rows and matching definition IDs. | `cli/src/catalogue.ts`, `cli/src/main.ts` |
+| VS Code editor providers, run commands and debugger launch | `extensions/vscode/src/extension.ts`, `adapter.ts`, [editor plan](design/vscode.md) |
 
 - **Record** (`HistoryRun` v1): runId, startedAt, durationMs, success, workers, and per scenario id the final status,
   duration, attempts, flaky flag and name. Final attempts only (`willRetry` attempts are ignored).

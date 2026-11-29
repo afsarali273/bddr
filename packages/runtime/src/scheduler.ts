@@ -3,6 +3,7 @@
  *
  * A node is READY when every dependency has finished. Among ready nodes it starts the lowest
  * `priority` first (ties: plan order), as long as:
+ *   - the node belongs to the active project batch (in serial project mode),
  *   - a worker slot is free (plan.workers),
  *   - none of its locks is held (`@lock`, group `locks`),
  *   - its groups have capacity (serial = 1, parallel = `workers` or unlimited),
@@ -41,6 +42,9 @@ export interface ScheduleOptions {
 }
 
 export async function schedule(plan: Plan, cb: SchedulerCallbacks, options: ScheduleOptions = {}): Promise<Map<string, Status>> {
+  const batches: readonly (readonly PlanNode[])[] = plan.projectOrder
+    ? plan.projectOrder.map((name) => plan.nodes.filter((n) => n.project === name))
+    : [plan.nodes];
   const results = new Map<string, Status>();
   const pending = new Set(plan.nodes.map((n) => n.id));
   /** When each node first became ready (all dependencies finished); start time minus this is `waitedForMs`. */
@@ -83,7 +87,7 @@ export async function schedule(plan: Plan, cb: SchedulerCallbacks, options: Sche
   /** Serial chain key -> slot it is pinned to (options.affinity). */
   const pinned = new Map<string, string>();
   const chainKey = (n: PlanNode): string | undefined =>
-    !options.affinity || !n.serial ? undefined : n.serial === 'feature' ? `f:${n.scenario.uri}` : `r:${n.scenario.uri}:${n.scenario.rule?.id ?? ''}`;
+    !options.affinity || !n.serial ? undefined : JSON.stringify([n.project, n.serial, n.scenario.uri, n.serial === 'rule' ? n.scenario.rule?.id : undefined]);
   const chainLeft = new Map<string, number>();
   for (const n of plan.nodes) {
     const k = chainKey(n);
@@ -165,7 +169,9 @@ export async function schedule(plan: Plan, cb: SchedulerCallbacks, options: Sche
     return changed;
   };
 
-  for (;;) {
+  let batch = 0;
+  while (batch < batches.length) {
+    const nodes = batches[batch]!;
     // 0. Retry groups whose members all finished: settle or re-run.
     await checkGroups();
     // 1. Skip what can never run (stop reason, failed hard dependency). Repeat: skips cascade.
@@ -173,7 +179,7 @@ export async function schedule(plan: Plan, cb: SchedulerCallbacks, options: Sche
     while (changed) {
       changed = false;
       if (await checkGroups()) changed = true;
-      for (const n of plan.nodes) {
+      for (const n of nodes) {
         if (!pending.has(n.id)) continue;
         const timedOut = timedOutGroup(n);
         if (timedOut) {
@@ -201,7 +207,7 @@ export async function schedule(plan: Plan, cb: SchedulerCallbacks, options: Sche
     }
 
     // 2. Start ready nodes by priority, then plan order.
-    const ready = plan.nodes
+    const ready = nodes
       .filter((n) => pending.has(n.id) && depsDone(n))
       .sort((a, b) => a.priority - b.priority || a.order - b.order);
     const now = Date.now();
@@ -213,14 +219,14 @@ export async function schedule(plan: Plan, cb: SchedulerCallbacks, options: Sche
 
     if (!running.size) {
       if (toCheck.length) continue;
-      if (!pending.size) break;
-      // Nothing running, nothing startable: only possible with an unvalidated cycle. Never hang.
-      for (const id of [...pending]) {
-        pending.delete(id);
-        results.set(id, 'skipped');
-        await cb.skipNode(plan.byId.get(id)!, 'not schedulable (dependency cycle?)');
+      // An unfinished batch with nothing startable indicates an invalid plan. Never hang.
+      for (const n of nodes) {
+        if (!pending.delete(n.id)) continue;
+        results.set(n.id, 'skipped');
+        await cb.skipNode(n, 'not schedulable (dependency cycle?)');
       }
-      break;
+      batch++;
+      continue;
     }
     await Promise.race(running.values());
   }

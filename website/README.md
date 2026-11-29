@@ -40,6 +40,9 @@ A `.page` file has a header (`title`, `section`, `desc`, `lede`), a line with `-
 sets `ready: true` for the page in `assets/js/nav.js`. Build content only from what `docs/components.html` shows. The sidebar,
 "On this page", heading anchors and Previous/Next links are generated in the browser.
 
+Use `<cb src="examples/.../file.ts"/>` to show a complete runnable file from the repository root. The builder escapes
+the source and uses the extension for TypeScript, JSON, or Gherkin highlighting.
+
 `getting-started.html`, `components.html`, `_template.html` and `index.html` are hand-written HTML (not from `src/`).
 To add a page by hand instead: copy `docs/_template.html`, edit it, and set `ready: true` in `nav.js`.
 

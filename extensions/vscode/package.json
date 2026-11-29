@@ -1,0 +1,167 @@
+{
+  "name": "bddr-vscode",
+  "displayName": "bddr",
+  "description": "Author Gherkin features, navigate to bddr glue and run or debug scenarios.",
+  "version": "0.2.0",
+  "private": true,
+  "publisher": "bddr",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/afsarali273/bddr.git",
+    "directory": "extensions/vscode"
+  },
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "categories": [
+    "Testing",
+    "Programming Languages"
+  ],
+  "type": "module",
+  "main": "./dist/extension.cjs",
+  "activationEvents": [
+    "onLanguage:gherkin",
+    "onLanguage:cucumber",
+    "workspaceContains:**/bddr.config.{ts,mts,js,mjs,json}",
+    "onTesting",
+    "workspaceContains:**/*.feature.md"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "gherkin",
+        "aliases": [
+          "Gherkin"
+        ],
+        "extensions": [
+          ".feature"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "command": "bddr.runSuite",
+        "title": "Run Suite",
+        "category": "bddr"
+      },
+      {
+        "command": "bddr.runFeature",
+        "title": "Run Feature",
+        "category": "bddr"
+      },
+      {
+        "command": "bddr.runAtCursor",
+        "title": "Run Scenario at Cursor",
+        "category": "bddr"
+      },
+      {
+        "command": "bddr.debugAtCursor",
+        "title": "Debug Scenario at Cursor",
+        "category": "bddr"
+      },
+      {
+        "command": "bddr.debugSuite",
+        "title": "Debug Suite",
+        "category": "bddr"
+      },
+      {
+        "command": "bddr.configure",
+        "title": "Configure Runs",
+        "category": "bddr"
+      },
+      {
+        "command": "bddr.refresh",
+        "title": "Refresh Step Catalogue",
+        "category": "bddr"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "bddr.runAtCursor",
+          "when": "resourceFilename =~ /\\.feature(?:\\.md)?$/",
+          "group": "bddr@1"
+        },
+        {
+          "command": "bddr.debugAtCursor",
+          "when": "resourceFilename =~ /\\.feature(?:\\.md)?$/",
+          "group": "bddr@2"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "bddr",
+      "properties": {
+        "bddr.cliPath": {
+          "type": "string",
+          "scope": "resource",
+          "default": "",
+          "description": "Path to the bddr Node CLI entry file, absolute or relative to the workspace folder. Automatically finds a local installation by default."
+        },
+        "bddr.config": {
+          "type": "string",
+          "scope": "resource",
+          "default": "",
+          "description": "Config path relative to the workspace folder. Defaults to the nearest bddr.config file for the active feature."
+        },
+        "bddr.runtime": {
+          "scope": "resource",
+          "type": "string",
+          "enum": [
+            "typescript",
+            "java",
+            "python"
+          ],
+          "default": "typescript",
+          "description": "Runner implementation used for this folder."
+        },
+        "bddr.command": {
+          "scope": "resource",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Native runner executable followed by arguments. Required for Java and Python."
+        },
+        "bddr.debugLaunch": {
+          "scope": "resource",
+          "type": "object",
+          "description": "Java mainClass and classPaths, or Python module/program and interpreter for the native bddr runner."
+        }
+      }
+    },
+    "grammars": [
+      {
+        "language": "gherkin",
+        "scopeName": "source.bddr.gherkin",
+        "path": "./dist/gherkin.tmLanguage.json"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc -b && npm run bundle",
+    "vscode:prepublish": "npm run build",
+    "test:host": "node test/launch.mjs",
+    "bundle": "node bundle.mjs"
+  },
+  "devDependencies": {
+    "@types/vscode": "1.100.0",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.65.1"
+  },
+  "dependencies": {
+    "@cucumber/gherkin": "^43.0.0",
+    "vscode-languageclient": "^9.0.1",
+    "vscode-languageserver": "^9.0.1",
+    "vscode-languageserver-textdocument": "^1.0.12"
+  }
+}

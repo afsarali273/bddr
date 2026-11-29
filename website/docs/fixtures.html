@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Fixtures and inject() | bddr</title>
-  <meta name="description" content="Define named resources such as a browser page, request them in steps, choose their lifetime, and know how bddr finds them.">
+  <meta name="description" content="Choose a fixture scope and copy complete examples for isolated test data, shared feature state, Playwright browser pages, and HTTP requests.">
   <link rel="icon" href="../assets/img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/css/theme.css">
   <script>(function(){var t=null;try{t=localStorage.getItem('bddr-theme')}catch(e){}document.documentElement.setAttribute('data-theme',t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))})()</script>
@@ -40,68 +40,411 @@
       <article class="doc-content">
         <p class="breadcrumb"><a href="../index.html">bddr</a> / Writing tests</p>
         <h1>Fixtures and inject()</h1>
-        <p class="lede">A fixture is a named value that bddr creates when a step first asks for it and cleans up afterwards. Browser pages, API clients and page objects all work this way.</p>
+        <p class="lede">A fixture creates a resource the first time a test asks for it. Use its scope to decide which tests share the resource and when bddr cleans it up.</p>
 
-<h2 id="define-a-fixture">Define a fixture</h2>
-        <figure class="code-block" data-title="steps/support/fixtures.ts"><pre><code class="lang-ts">import { defineFixture } from '@bddr/runtime';
-import { chromium, type Browser, type Page } from 'playwright';
+<h2 id="choose-a-scope">Choose a scope</h2>
+        <div class="table-wrap"><table>
+        <thead><tr><th>Scope</th><th>Use it for</th><th>When bddr closes it</th></tr></thead>
+        <tbody>
+        <tr><td><code>scenario</code> (default)</td><td>One value per scenario attempt. Use it for browser contexts, temporary files, or test data that should reset on retry.</td><td>At the end of each attempt.</td></tr>
+        <tr><td><code>feature</code></td><td>One value per feature per worker process. Use <code>@serial</code> to share a mutable draft or logged-in page across scenarios in file order on the same worker.</td><td>After <code>AfterFeature</code>.</td></tr>
+        <tr><td><code>worker</code></td><td>One value per worker process. Use it for a browser process, a local HTTP server, or a temporary directory shared by independent scenario fixtures.</td><td>After <code>AfterWorker</code>.</td></tr>
+        </tbody></table></div>
+        <p>The inline pool uses one process even when <code>workers</code> is greater than one. The process pool gives each worker process its own fixtures. With <a href="projects.html">projects</a>, worker and feature fixtures also get a separate cache for each project. A worker fixture keeps its worker lifetime even when projects run one at a time.</p>
+        <p>A fixture can depend on another fixture with the same or a longer lifetime. For example, a scenario fixture can use a feature or worker fixture. Declare those dependencies in the setup function’s first parameter.</p>
 
-defineFixture('browser', () =&gt; chromium.launch(), {
-  scope: 'worker',
-  teardown: (browser) =&gt; browser.close(),
-});
+        <h2 id="define-a-fixture">Define a fixture</h2>
+        <p>The first two examples share one project in <code>examples/fixtures</code>. It uses Node’s filesystem APIs, so you can run it without a browser or external service. The config loads all fixture definitions and step files.</p>
+        <figure class="code-block" data-title="examples/fixtures/bddr.config.ts"><pre><code class="lang-ts">import { defineConfig } from '@bddr/cli';
 
-defineFixture('page', async ({ browser }) =&gt; browser.newPage(), {
-  teardown: async (page, { status }) =&gt; {
-    if (status === 'failed') await page.screenshot({ path: `reports/${Date.now()}.png` });
-    await page.close();
-  },
-});
+export default defineConfig({
+  features: 'features/**/*.feature',
+  steps: ['support/**/*.ts', 'steps/**/*.ts'],
+  workers: 2,
+  reporters: ['console', 'html:reports/report.html', 'ndjson:reports/events.ndjson'],
+});</code></pre></figure>
+        <figure class="code-block" data-title="From the repository root"><pre><code class="lang-bash">$ npm install
+$ npm run build
+$ node packages/cli/dist/bin.js run --config examples/fixtures/bddr.config.ts</code></pre></figure>
+
+        <h3 id="keep-cart-data-isolated-when-a-scenario-retries">Keep cart data isolated when a scenario retries</h3>
+        <p>The worker fixture creates a scratch directory. The scenario fixture asks for that directory, creates an empty cart file, and removes it in teardown. On a failed attempt it first attaches the cart JSON to the report. The <code>declare module</code> block gives the fixtures types in steps, hooks, and <code>inject()</code>.</p>
+        <figure class="code-block" data-title="examples/fixtures/support/cart-files.ts"><pre><code class="lang-ts">import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { defineFixture } from '@bddr/runtime';
 
 declare module '@bddr/runtime' {
   interface Fixtures {
-    browser: Browser;
-    page: Page;
+    cartScratchDir: string;
+    cartFile: { directory: string; path: string };
+  }
+}
+
+defineFixture('cartScratchDir', () =&gt; mkdtemp(join(tmpdir(), 'bddr-carts-')), {
+  scope: 'worker',
+  teardown: (directory) =&gt; rm(directory, { recursive: true, force: true }),
+});
+
+defineFixture('cartFile', async ({ cartScratchDir }) =&gt; {
+  const directory = await mkdtemp(join(cartScratchDir, 'cart-'));
+  const path = join(directory, 'items.json');
+  await writeFile(path, '[]');
+  return { directory, path };
+}, {
+  scope: 'scenario',
+  async teardown(cart, { status, ctx }) {
+    try {
+      if (status === 'failed') {
+        ctx.attach(await readFile(cart.path, 'utf8'), 'application/json', 'cart-at-failure.json');
+      }
+    } finally {
+      await rm(cart.directory, { recursive: true, force: true });
+    }
+  },
+});</code></pre></figure>
+        <figure class="code-block" data-title="examples/fixtures/features/cart.feature"><pre><code class="lang-gherkin">Feature: An isolated cart per attempt
+
+  Scenario: Add an item
+    Given my cart is empty
+    When I add "apple" to my cart
+    Then my cart contains only "apple"
+
+  @retry:1
+  Scenario: Retry starts with a fresh cart
+    Given my cart is empty
+    When I add "pear" to my cart
+    Then checkout is available on attempt 2
+    And my cart contains only "pear"</code></pre></figure>
+        <figure class="code-block" data-title="examples/fixtures/steps/cart.steps.ts"><pre><code class="lang-ts">import { strict as assert } from 'node:assert';
+import { readFile, writeFile } from 'node:fs/promises';
+import { Given, Then, When, type StepContext } from '@bddr/runtime';
+
+async function readItems(path: string): Promise&lt;string[]&gt; {
+  return JSON.parse(await readFile(path, 'utf8')) as string[];
+}
+
+async function readCurrentCart(ctx: StepContext): Promise&lt;string[]&gt; {
+  const { path } = await ctx.fixture('cartFile');
+  return readItems(path);
+}
+
+Given('my cart is empty', async (ctx) =&gt; {
+  assert.deepEqual(await readCurrentCart(ctx), []);
+});
+
+When('I add {string} to my cart', async ({ cartFile }, item: string) =&gt; {
+  const items = await readItems(cartFile.path);
+  items.push(item);
+  await writeFile(cartFile.path, JSON.stringify(items));
+});
+
+Then('my cart contains only {string}', async ({ cartFile }, item: string) =&gt; {
+  assert.deepEqual(await readItems(cartFile.path), [item]);
+});
+
+Then('checkout is available on attempt {int}', ({ scenario }, attempt: number) =&gt; {
+  assert.ok(scenario.attempt &gt;= attempt, 'Simulated checkout outage');
+});</code></pre></figure>
+        <p>The retry scenario deliberately fails on its first attempt. Its first step checks that the new attempt starts with an empty cart. The report keeps <code>cart-at-failure.json</code> from the failed attempt even after the file has been deleted.</p>
+
+        <h3 id="keep-a-checkout-draft-between-scenarios">Keep a checkout draft between scenarios</h3>
+        <p>Use a feature fixture for state that must survive several scenarios. The first scenario adds an item to the draft and the second reads the same value. The <code>@serial</code> tag keeps those scenarios in file order and on the same process-pool worker. <code>afterScenario</code> attaches a snapshot to each scenario that requests the draft while keeping the fixture alive for the rest of the feature.</p>
+        <figure class="code-block" data-title="examples/fixtures/support/draft.ts"><pre><code class="lang-ts">import { defineFixture } from '@bddr/runtime';
+
+interface CheckoutDraft {
+  items: string[];
+}
+
+declare module '@bddr/runtime' {
+  interface Fixtures {
+    checkoutDraft: CheckoutDraft;
+  }
+}
+
+defineFixture('checkoutDraft', () =&gt; ({ items: [] }), {
+  scope: 'feature',
+  afterScenario(draft, { status, ctx }) {
+    ctx.attach(JSON.stringify({ status, items: draft.items }), 'application/json', 'draft-snapshot.json');
+  },
+});</code></pre></figure>
+        <figure class="code-block" data-title="examples/fixtures/features/draft.feature"><pre><code class="lang-gherkin">@serial
+Feature: Share a draft across a feature
+
+  Scenario: Start the draft
+    Given the draft starts empty
+    And I add "gift card" to the checkout draft
+
+  Scenario: Continue the draft
+    Then the checkout draft still contains "gift card"</code></pre></figure>
+        <figure class="code-block" data-title="examples/fixtures/steps/draft.steps.ts"><pre><code class="lang-ts">import { strict as assert } from 'node:assert';
+import { Given, Then } from '@bddr/runtime';
+
+Given('the draft starts empty', ({ checkoutDraft }) =&gt; {
+  assert.deepEqual(checkoutDraft.items, []);
+});
+
+Given('I add {string} to the checkout draft', ({ checkoutDraft }, item: string) =&gt; {
+  checkoutDraft.items.push(item);
+});
+
+Then('the checkout draft still contains {string}', ({ checkoutDraft }, item: string) =&gt; {
+  assert.deepEqual(checkoutDraft.items, [item]);
+});</code></pre></figure>
+        <p>Run the example with separate worker processes or repeat it across two projects.</p>
+        <figure class="code-block" data-title="From the repository root"><pre><code class="lang-bash">$ node packages/cli/dist/bin.js run --config examples/fixtures/bddr.config.ts --pool process
+$ node packages/cli/dist/bin.js run --config examples/fixtures/bddr.config.ts \
+    --set 'projects=[{"name":"first"},{"name":"second"}]'</code></pre></figure>
+        <p>Open <code>examples/fixtures/reports/report.html</code> to inspect the snapshots and attempts. Each project starts with its own empty draft. The cart scenario passes on retry and is marked flaky in the report.</p>
+        <figure class="code-block" data-title="Actual inline run summary"><pre><code class="lang-text">4 scenarios (4 passed) · 1 flaky, 1 retried
+10 steps (10 passed)
+0.02s
+
+PASSED</code></pre></figure>
+
+        <h2 id="playwright-ui-and-api-fixtures">Playwright UI and API fixtures</h2>
+        <p>The complete <code>examples/playwright-offline</code> project uses a local shop server. All three variants below use the same config and <code>shop</code> worker fixture. The plugin supplies typed <code>page</code>, <code>browser</code>, and <code>request</code> fixtures.</p>
+        <figure class="code-block" data-title="From the repository root"><pre><code class="lang-bash">$ cd examples/playwright-offline
+$ npm install
+$ npx playwright install chromium
+$ npm run verify</code></pre></figure>
+        <details>
+          <summary>Project setup and local shop server</summary>
+        <figure class="code-block" data-title="examples/playwright-offline/package.json"><pre><code class="lang-json">{
+  "name": "bddr-playwright-offline",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Offline example of @bddr/playwright: a local shop server, page objects, UI and API scenarios, one browser session per serial feature",
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "validate": "bddr validate --fail-on-warnings",
+    "plan": "bddr plan",
+    "test": "bddr run",
+    "verify": "npm run build &amp;&amp; npm run validate &amp;&amp; npm test"
+  },
+  "dependencies": {
+    "@bddr/cli": "^0.1.1",
+    "@bddr/playwright": "^0.1.1",
+    "@bddr/runtime": "^0.1.1",
+    "playwright": "^1.65.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "typescript": "~5.9.3"
+  },
+  "engines": {
+    "node": "&gt;=20.10"
   }
 }</code></pre></figure>
-        <p>The <code>declare module</code> block gives <code>ctx.page</code>, <code>({ page })</code> and <code>inject('page')</code> their types. You normally do not write this yourself. The <a href="playwright.html">Playwright</a> plugin ships it.</p>
-
-        <h2 id="scopes">Scopes</h2>
-        <div class="table-wrap"><table>
-        <thead><tr><th>Scope</th><th>Lifetime</th></tr></thead>
-        <tbody>
-        <tr><td><code>'scenario'</code> (default)</td><td>One per scenario attempt. A retry gets a fresh one. Cleaned up when the scenario ends.</td></tr>
-        <tr><td><code>'feature'</code></td><td>One per feature in a worker process, created on first use and cleaned up when the feature ends. A <code>@serial</code> feature runs in one worker process, so all its scenarios share the value.</td></tr>
-        <tr><td><code>'worker'</code></td><td>One per worker process, created on first use and cleaned up after the <code>AfterWorker</code> hooks. With the inline pool that is one for the whole run.</td></tr>
-        </tbody></table></div>
-        <p>A fixture may use fixtures of the same or a longer scope: a scenario fixture can use a feature or worker fixture, never the other way round. Feature and worker fixtures can add <code>afterScenario(value, { status, error, ctx })</code>, called after every scenario that used them. Use it to take a screenshot of a shared page after each failed scenario.</p>
-
-        <h2 id="request-a-fixture">Request a fixture</h2>
-        <figure class="code-block"><pre><code class="lang-ts">// 1. Function steps and hooks: destructure the first parameter
-Given('I log in as {string}', async ({ page }, user: string) =&gt; { /* ... */ });
-
-// 2. Anywhere: await it
-const page = await ctx.fixture('page');
-
-// 3. Classes: inject() in a field
-@Steps()
-class LoginSteps {
-  private page = inject('page');
+        <figure class="code-block" data-title="examples/playwright-offline/tsconfig.json"><pre><code class="lang-json">{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": [
+      "ES2023",
+      "DOM",
+      "ESNext.Decorators"
+    ],
+    "strict": true,
+    "noEmit": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitOverride": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "types": [
+      "node"
+    ]
+  },
+  "include": [
+    "bddr.config.ts",
+    "features/**/*.ts",
+    "pages/**/*.ts",
+    "steps/**/*.ts",
+    "support/**/*.ts"
+  ]
 }</code></pre></figure>
-        <p>bddr reads the first parameter of a step, a hook or a fixture setup and creates the fixtures you name there before the code runs. This is the same idea as Playwright Test.</p>
-        <aside class="callout warning"><p class="callout-title">Warning</p><p>A helper function that reads <code>ctx.page</code> inside its body is invisible to bddr. If the page was not created yet you get the error "Fixture 'page' is asynchronous and was not requested before use". Destructure the fixture in the step that calls the helper, or use <code>await ctx.fixture('page')</code> inside it.</p></aside>
+        <figure class="code-block" data-title="examples/playwright-offline/bddr.config.ts"><pre><code class="lang-ts">import { defineConfig } from '@bddr/cli';
+import { playwright } from '@bddr/playwright';
 
-        <h2 id="order-of-cleanup">Order of cleanup</h2>
-        <p>Fixtures are cleaned up in reverse creation order, after the steps, the <code>After</code> hooks and <code>ctx.defer</code> callbacks. Cleanup receives the scenario's final <code>status</code> and <code>error</code>. If a cleanup throws, the scenario fails, with a hook named "fixture teardown".</p>
+export default defineConfig({
+  features: 'features/**/*.feature',
+  steps: ['steps/**/*.ts', 'support/**/*.ts'],
+  plugins: [
+    playwright({
+      browser: 'chromium',
+      screenshot: 'only-on-failure',
+      trace: 'only-on-failure',
+      actionTimeoutMs: 5000,
+      outputDir: 'reports/playwright',
+    }),
+  ],
+  workers: 2,
+  reporters: ['progress', 'html:reports/report.html'],
+  groups: { checkout: { mode: 'serial' } },
+});</code></pre></figure>
+        <figure class="code-block" data-title="examples/playwright-offline/support/server.ts"><pre><code class="lang-ts">import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { defineFixture } from '@bddr/runtime';
 
-        <h2 id="rules-for-names">Rules for names</h2>
-        <p>Fixture names are identifiers. They cannot clash with built-in context properties such as <code>state</code>, <code>params</code> or <code>log</code>. Defining the same name twice is an error.</p>
+/** A tiny local shop, so the example needs no internet. One server per worker process. */
+export interface Shop { url: string }
+declare module '@bddr/runtime' {
+  interface Fixtures { shop: Shop }
+}
 
-        <h2 id="page-objects-as-fixtures">Page objects as fixtures</h2>
-        <figure class="code-block"><pre><code class="lang-ts">defineFixture('login', ({ page }) =&gt; new LoginPage(page));
+const LOGIN = `&lt;!doctype html&gt;&lt;title&gt;Shop login&lt;/title&gt;
+&lt;form id="f"&gt;&lt;input id="user" placeholder="user"&gt;&lt;input id="pass" type="password" placeholder="password"&gt;&lt;button&gt;Log in&lt;/button&gt;&lt;/form&gt;
+&lt;p id="msg" role="status"&gt;&lt;/p&gt;
+&lt;script&gt;f.onsubmit=e=&gt;{e.preventDefault();msg.textContent=pass.value==='secret'?'Welcome '+user.value:'Wrong password'}&lt;/script&gt;`;
 
-Given('I log in as {string}', ({ login }, user: string) =&gt; login.as(user));</code></pre></figure>
-        <p>See <a href="class-steps.html">Class steps and page objects</a> for classes with <code>inject()</code>.</p>
+defineFixture(
+  'shop',
+  () =&gt;
+    new Promise&lt;Shop &amp; { server: Server }&gt;((resolve) =&gt; {
+      const server = createServer((req, res) =&gt; {
+        if (req.url === '/api/health') return void res.writeHead(200, { 'content-type': 'application/json' }).end('{"status":"ok"}');
+        if (req.url?.startsWith('/api/products')) {
+          return void res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify([{ id: 1, name: 'apple', price: 0.5 }, { id: 2, name: 'pear', price: 0.75 }]));
+        }
+        res.writeHead(200, { 'content-type': 'text/html' }).end(LOGIN);
+      });
+      server.listen(0, '127.0.0.1', () =&gt; resolve({ server, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` }));
+    }),
+  { scope: 'worker', teardown: (s) =&gt; new Promise&lt;void&gt;((r) =&gt; (s as Shop &amp; { server: Server }).server.close(() =&gt; r())) },
+);</code></pre></figure>
+        </details>
+
+        <div class="tabs" data-group="fixture-use-cases">
+          <section data-tab="ui" data-label="Login page object">
+        <p><code>inject(LoginPage)</code> creates a page object for the current scenario attempt. <code>inject('page')</code> and <code>inject('shop')</code> in its fields resolve the browser page and local server.</p>
+        <figure class="code-block" data-title="examples/playwright-offline/features/login.feature"><pre><code class="lang-gherkin">@ui
+Feature: Log in to the shop
+
+  @group:checkout
+  Scenario: Correct password
+    Given I am on the login page
+    When I log in as "ana" with "secret"
+    Then I see "Welcome ana"
+    And the page title is "Shop login"
+
+  @group:checkout
+  Scenario: Wrong password
+    Given I am on the login page
+    When I log in as "ana" with "nope"
+    Then I see "Wrong password"</code></pre></figure>
+        <figure class="code-block" data-title="examples/playwright-offline/pages/login.page.ts"><pre><code class="lang-ts">import { inject } from '@bddr/runtime';
+
+/** Page object: takes its page and the shop from fixtures; no constructor wiring. */
+export class LoginPage {
+  private page = inject('page');
+  private shop = inject('shop');
+
+  open() {
+    return this.page.goto(`${this.shop.url}/login`);
+  }
+  async logIn(user: string, password: string) {
+    await this.page.getByPlaceholder('user').fill(user);
+    await this.page.getByPlaceholder('password').fill(password);
+    await this.page.getByRole('button', { name: 'Log in' }).click();
+  }
+  message() {
+    return this.page.getByRole('status').textContent();
+  }
+}</code></pre></figure>
+        <figure class="code-block" data-title="examples/playwright-offline/steps/login.steps.ts"><pre><code class="lang-ts">import { strict as assert } from 'node:assert';
+import { Given, Steps, Then, When, inject } from '@bddr/runtime';
+import { LoginPage } from '../pages/login.page.js';
+
+// Class style: inject() the page object.
+@Steps()
+export class LoginSteps {
+  private login = inject(LoginPage);
+
+  @Given('I am on the login page')
+  open() {
+    return this.login.open();
+  }
+
+  @When('I log in as {string} with {string}')
+  logIn(user: string, password: string) {
+    return this.login.logIn(user, password);
+  }
+
+  @Then('I see {string}')
+  async sees(text: string) {
+    assert.equal(await this.login.message(), text);
+  }
+}
+
+// Function style: destructure the fixtures.
+Then('the page title is {string}', async ({ page }, title: string) =&gt; {
+  assert.equal(await page.title(), title);
+});</code></pre></figure>
+          </section>
+          <section data-tab="api" data-label="API request">
+        <p>Request <code>request</code> and <code>shop</code> in the step’s first parameter. The scenario can call HTTP endpoints without launching a browser. These API steps write the response to scenario state for later assertions.</p>
+        <figure class="code-block" data-title="examples/playwright-offline/features/api.feature"><pre><code class="lang-gherkin">@api
+Feature: Shop API
+
+  Scenario: Health
+    When I GET "/api/health"
+    Then the status is 200
+
+  Scenario: Products
+    When I GET "/api/products"
+    Then the status is 200
+    And there are 2 products</code></pre></figure>
+        <figure class="code-block" data-title="examples/playwright-offline/steps/api.steps.ts"><pre><code class="lang-ts">import { strict as assert } from 'node:assert';
+import { Then, When } from '@bddr/runtime';
+
+// API steps use the `request` fixture: no browser is launched for these scenarios.
+When('I GET {string}', async ({ request, shop, state }, path: string) =&gt; {
+  const res = await request.get(`${shop.url}${path}`);
+  state.set('status', res.status());
+  state.set('body', await res.json());
+});
+
+Then('the status is {int}', ({ state }, status: number) =&gt; {
+  assert.equal(state.get('status'), status);
+});
+
+Then('there are {int} products', ({ state }, n: number) =&gt; {
+  assert.equal(state.get&lt;unknown[]&gt;('body').length, n);
+});</code></pre></figure>
+        <figure class="code-block" data-title="Run only the API scenarios"><pre><code class="lang-bash">$ npx bddr run --tags @api</code></pre></figure>
+          </section>
+          <section data-tab="journey" data-label="Shared browser journey">
+        <p><code>@reuseContext</code> with <code>@serial</code> uses one browser context and page for the feature. The second scenario sees the login from the first. Reuse the complete login steps and page object from the first tab. A scenario retry in this feature still uses the shared page, so reset the page explicitly if the retry needs a clean state.</p>
+        <figure class="code-block" data-title="examples/playwright-offline/features/journey.feature"><pre><code class="lang-gherkin">@ui @serial @reuseContext
+Feature: One browser session for the whole journey
+  The scenarios run in order on ONE browser context and page: the second scenario
+  continues where the first left off, without logging in again.
+
+  Scenario: Log in once
+    Given I am on the login page
+    When I log in as "ben" with "secret"
+    Then I see "Welcome ben"
+
+  Scenario: Still logged in on the same page
+    Then I see "Welcome ben"
+    And the page title is "Shop login"</code></pre></figure>
+          </section>
+        </div>
+
+        <h2 id="how-bddr-discovers-fixtures">How bddr discovers fixtures</h2>
+        <ul>
+          <li><strong>Destructure the context.</strong> The cart and API steps use <code>({ cartFile })</code> and <code>({ request, shop })</code>. bddr resolves those fixtures before calling the step. The same syntax works in hooks and fixture setup functions.</li>
+          <li><strong>Await a fixture inside a helper.</strong> The cart’s <code>readCurrentCart(ctx)</code> calls <code>await ctx.fixture('cartFile')</code>. Use this form for a helper or a fixture you only want to load conditionally.</li>
+          <li><strong>Inject fields in a class.</strong> Use <code>inject('fixtureName')</code> for a fixture and <code>inject(Class)</code> for a page object or helper. Keep constructor work limited to setting up fields. bddr can construct the class again after resolving an async fixture. See <a href="class-steps.html">Class steps and page objects</a>.</li>
+        </ul>
+        <p>bddr can also detect direct reads such as <code>ctx.page</code> in a step’s body. A read hidden behind a helper may be missed. If you get <code>Fixture "page" is asynchronous and was not requested before use</code>, use <code>await ctx.fixture('page')</code> in the helper or pass the page into it.</p>
+
+        <h2 id="cleanup-and-common-errors">Cleanup and common errors</h2>
+        <p>Scenario cleanup runs after the <code>After</code> hooks and deferred cleanup. bddr then calls <code>afterScenario</code> on longer-lived fixtures requested by that attempt, followed by scenario fixture teardowns in reverse creation order. This lets the cart fixture attach JSON and delete its files while the worker directory still exists. A scenario fixture cleanup error is reported as a <code>fixture teardown</code> hook failure.</p>
+        <p>Use unique fixture names. Names like <code>state</code>, <code>params</code>, and <code>log</code> already belong to the context. Load fixture-definition files through <code>steps</code> or a plugin. A run hook has access to worker fixtures. Feature hooks also have access to their feature fixtures. Scenario fixtures need a scenario context.</p>
 
         <nav class="pager" aria-label="Previous and next page"></nav>
       </article>

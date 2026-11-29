@@ -50,6 +50,10 @@ No `projects` in the config means no change at all: ids, events, reports and his
   read the same project's copy.
 - **Project dependencies.** Every scenario of a project waits (hard) for every scenario of the projects in its
   `dependsOn`. Selecting a project with `--project` pulls in the projects it depends on, unless `--no-deps`.
+- **Project execution order.** `projectMode: 'serial'` is the default. Each project finishes its scenarios and group
+  retries before the next starts. Config order applies, with prerequisites moved ahead of their dependents. Within
+  a project, ready scenarios still share all `workers` slots. `projectMode: 'parallel'` gives ready scenarios from all
+  projects access to the same pool. Serial batch order does not impose a dependency on an otherwise independent project.
 - **Groups are per project.** Group `checkout` becomes `checkout@chromium` and `checkout@firefox` in the plan:
   `BeforeGroup`/`AfterGroup` run once per project, `ctx.groups.checkout` is the project's own store, hooks still
   match the plain name `checkout`.
@@ -88,15 +92,16 @@ bddr run --project firefox --project mobile
 bddr run --project 'pw-*'                 # glob
 bddr run --matrix browser=chromium,firefox --matrix env=staging,prod   # projects from params, cross product
 bddr run --set projects.firefox.params.env=uat
+bddr run --set projectMode=parallel
 ```
 
 - `--project` works with `run`, `list`, `plan`, `validate`; it combines with `--tags`, `--name`, paths, `--shard`.
 - `--matrix key=v1,v2` (repeatable) replaces the config's projects for that run. Each combination is a project
   named by its values joined with `-` (`chromium-staging`), with those values as `params`.
 - `--set projects.<name>.<path>=value` addresses a project by name.
-- `bddr plan` lists projects; `--explain checkout@firefox` works on copies.
+- `bddr plan` lists projects, the project mode, and the serial batch order when applicable. `--explain checkout@firefox` works on copies.
 - `--rerun-failed` and `bddr report` merging work on the project ids.
-- `--shard` distributes the copies like any scenarios.
+- `--shard` distributes the copies like any scenarios. Serial scheduling is local to each shard's run.
 
 ## Events and reports
 

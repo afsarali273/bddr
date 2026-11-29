@@ -53,7 +53,23 @@ describe.skipIf(!built)('projects (CLI)', () => {
   });
 
   it('worker processes give the same results as the inline pool', () => {
-    expect(runWithEvents('--pool', 'process').status).toEqual(ALL);
+    const r = runWithEvents('--pool', 'process');
+    expect(r.status).toEqual(ALL);
+    const lastChromium = r.list.findLastIndex((e) => e['type'] === 'scenarioFinished' && String(e['scenarioId']).endsWith('@chromium'));
+    const firstFirefox = r.list.findIndex((e) => e['type'] === 'scenarioStarted' && String(e['scenarioId']).endsWith('@firefox'));
+    expect(lastChromium).toBeGreaterThan(-1);
+    expect(firstFirefox).toBeGreaterThan(lastChromium);
+  });
+
+  it('accepts a parallel project override and rejects invalid modes', () => {
+    const serial = bddr('plan', '--plan-format', 'json');
+    expect(JSON.parse(serial.out)).toMatchObject({ projectMode: 'serial', projectOrder: ['seed', 'chromium', 'firefox'] });
+    const parallel = bddr('plan', '--set', 'projectMode=parallel', '--shard', '1/2', '--plan-format', 'json');
+    expect(JSON.parse(parallel.out)).toMatchObject({ projectMode: 'parallel' });
+    expect(JSON.parse(parallel.out)).not.toHaveProperty('projectOrder');
+    const invalid = bddr('run', '--set', 'projectMode=exclusive');
+    expect(invalid.code).toBe(2);
+    expect(invalid.err).toContain('projectMode must be serial or parallel');
   });
 
   it('--project selects projects and pulls in the ones they depend on (unless --no-deps); globs work', () => {

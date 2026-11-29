@@ -65,6 +65,7 @@ window.BDDR_NAV = [
       { title: 'How plugins work', href: 'docs/plugins.html', ready: true },
       { title: 'Playwright', href: 'docs/playwright.html', ready: true },
       { title: 'Selenium', href: 'docs/selenium.html', ready: true },
+      { title: 'Remote browsers', href: 'docs/remote-browsers.html', ready: true },
       { title: 'axios (API testing)', href: 'docs/axios.html', ready: true },
       { title: 'UI and API in one scenario', href: 'docs/mixed.html', ready: true },
       { title: 'Writing your own plugin', href: 'docs/writing-plugins.html', ready: true },

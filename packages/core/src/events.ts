@@ -57,7 +57,7 @@ export interface PlannedScenario {
   steps: Array<{ id: string; keyword: string; text: string; line: number; arg?: StepArgument }>;
   /** Phase 3 orchestration facts (from the plan). */
   groups?: string[];
-  dependsOn?: Array<{ id: string; soft: boolean }>;
+  dependsOn?: Array<{ id: string; soft: boolean; via?: string }>;
   locks?: string[];
   priority?: number;
   exclusive?: boolean;
@@ -69,6 +69,7 @@ export interface PlannedScenario {
 }
 
 export interface PlannedGroup {
+  onDependencyFailure?: 'run' | 'skip';
   name: string;
   mode: 'parallel' | 'serial' | 'exclusive';
   workers?: number;

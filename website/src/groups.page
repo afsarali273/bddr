@@ -33,6 +33,47 @@ export default defineConfig({
 });</cb>
 <p>This is the config of <code>examples/orchestration</code>. Run <code>npx bddr plan</code> in that folder to see the schedule it produces.</p>
 
+<h2>Use groups with projects</h2>
+<p>Keep the group definitions above. Add browser targets under <code>projects</code> and load the Playwright plugin. Tag the test scenarios that should run on both targets with <code>@ui</code>. Keep <code>@checkout</code> on checkout scenarios and use <code>@group:setup</code>, <code>@group:payments</code>, and <code>@group:reports</code> for the other groups.</p>
+<cb title="bddr.config.ts">import { defineConfig } from '@bddr/cli';
+import { playwright } from '@bddr/playwright';
+
+export default defineConfig({
+  features: 'features/**/*.feature',
+  steps: 'steps/**/*.ts',
+  plugins: [playwright()],
+  workers: 4,
+  groups: {
+    setup: { mode: 'serial', priority: -10 },
+    checkout: { mode: 'parallel', workers: 3, dependsOn: ['setup'], match: '@checkout' },
+    payments: { mode: 'serial', dependsOn: ['setup'], locks: ['payments-db'] },
+    reports: { dependsOn: ['checkout', 'payments'], onDependencyFailure: 'run' },
+  },
+  projects: [
+    { name: 'chromium', tags: '@ui', use: { playwright: { browser: 'chromium' } } },
+    { name: 'firefox', tags: '@ui', use: { playwright: { browser: 'firefox' } } },
+  ],
+});</cb>
+<p>Within Chromium, setup runs first. Checkout can use up to three workers while payments uses one. The reports group waits for both and can run after either fails. Hard group dependencies can pull in setup scenarios even when they lack <code>@ui</code>. Firefox then runs the same group structure with its own setup. Group names in the plan include the project, for example <code>checkout@chromium</code> and <code>checkout@firefox</code>.</p>
+<cb lang="bash">$ npx bddr plan
+$ npx bddr run
+$ npx bddr run --set projectMode=parallel</cb>
+<p>Projects run in separate batches by default. In parallel mode, groups from different projects may overlap. All groups still share the four-worker limit, and <code>payments-db</code> still protects the same resource across browsers. See <a href="projects.html#project-execution-order">project execution order</a>.</p>
+<p>Group storage is separate for each project. The run store and external services are shared, so key test data by project when results need to stay separate. The orchestration demo uses a separate orders file per project.</p>
+<p>To try the four groups without browsers, run the orchestration demo with two named project targets from <code>examples/orchestration</code>.</p>
+<cb lang="bash">$ npx bddr run --set 'projects=[{"name":"first"},{"name":"second"}]'
+$ npx bddr run --set 'projects=[{"name":"first"},{"name":"second"}]' --set projectMode=parallel</cb>
+<p>Both runs passed 18 scenarios. In the serial run, the first project's reports finished before the second project's setup began. In parallel mode the projects overlapped, and the payment lock still kept payment scenarios apart.</p>
+
+<h3>Run setup once for all browsers</h3>
+<p>If setup prepares a shared service rather than a browser session, tag its scenarios with <code>@setup</code> and add a setup project that selects them. Give both browser projects <code>dependsOn: ['setup']</code> and select only their UI scenarios with <code>@ui and not @setup</code>. Remove <code>dependsOn: ['setup']</code> from the checkout and payments <em>groups</em> in this variant. Those group dependencies would pull setup back into each browser project. Keep the reports group dependencies on checkout and payments.</p>
+<cb title="bddr.config.ts · shared setup variant">projects: [
+  { name: 'setup', tags: '@setup' },
+  { name: 'chromium', tags: '@ui and not @setup', dependsOn: ['setup'], use: { playwright: { browser: 'chromium' } } },
+  { name: 'firefox', tags: '@ui and not @setup', dependsOn: ['setup'], use: { playwright: { browser: 'firefox' } } },
+],</cb>
+<p>If the shared setup project fails, both browser projects are skipped. Use a setup group inside each project for state that must be prepared separately, such as a logged-in browser session.</p>
+
 <h2>Group options</h2>
 <div class="table-wrap"><table>
 <thead><tr><th>Option</th><th>What it does</th></tr></thead>

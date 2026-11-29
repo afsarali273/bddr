@@ -71,6 +71,8 @@ export interface RunRequest {
   failOnFlaky?: boolean;
   /** NDJSON events of an earlier run: run only scenarios that did not pass there (plus their dependencies). */
   rerunFailed?: string;
+  scenarioIds?: string[];
+  overlay?: { file: string; source: string };
   /** 'inline' (default) or 'process' (overrides config `pool`). */
   pool?: 'inline' | 'process';
   /**
@@ -180,6 +182,9 @@ export async function prepareRun(req: RunRequest = {}): Promise<PreparedRun> {
   if (req.workers !== undefined) cliOverrides.workers = req.workers;
   if (req.pool !== undefined) cliOverrides.pool = req.pool;
   opts = mergeOptions(opts, cliOverrides);
+  if (opts.projectMode !== undefined && opts.projectMode !== 'serial' && opts.projectMode !== 'parallel') {
+    throw new UsageError(`projectMode must be serial or parallel (got "${opts.projectMode}")`);
+  }
   if (req.debug) opts = forDebugging(opts);
 
   // CLI paths are relative to cwd; config globs are relative to rootDir.
@@ -200,7 +205,8 @@ export async function prepareRun(req: RunRequest = {}): Promise<PreparedRun> {
   const dataLoader = makeDataLoader(rootDir, opts, req.profile);
   const specs: ParsedSpec[] = [];
   for (const uri of allFiles) {
-    const source = await readFile(resolve(rootDir, uri), 'utf8');
+    const file = resolve(rootDir, uri);
+    const source = req.overlay?.file === file ? req.overlay.source : await readFile(file, 'utf8');
     specs.push(await parseSpecFile(source, uri, { dataLoader, ...(opts.language ? { language: opts.language } : {}) }));
   }
   const inPaths = new Set(files);
@@ -224,28 +230,31 @@ export async function prepareRun(req: RunRequest = {}): Promise<PreparedRun> {
     });
     rerunIds = idsToRerun(parseNdjson(text));
   }
+  const selectedIds = rerunIds ?? req.scenarioIds;
   let selected = selectScenarios(
     all.filter((s) => inPaths.has(s.uri)),
     {
       ...(opts.tags ? { tags: opts.tags } : {}),
       ...(opts.name ? { name: opts.name } : {}),
       ...(Object.keys(lines).length ? { lines } : {}),
-      ...(rerunIds && !projects.length ? { ids: rerunIds } : {}),
+      ...(selectedIds && !projects.length ? { ids: selectedIds } : {}),
     },
   );
-  if (rerunIds && projects.length) {
+  if (selectedIds && projects.length) {
     // `checkout@firefox` reruns that copy only; a plain id reruns every project's copy
-    const wanted = rerunIds.map((id) => splitProjectId(id, projectNames));
+    const wanted = selectedIds.map((id) => splitProjectId(id, projectNames));
     selected = selected.flatMap((s) => wanted.filter((w) => w.baseId === s.id).map((w) => (w.project ? { ...s, project: w.project } : s)));
   }
-  let plan = buildPlan(all, selected, {
+  const planOptions = {
     ...(projects.length ? { projects } : {}),
+    ...(opts.projectMode ? { projectMode: opts.projectMode } : {}),
     workers: opts.workers ?? 1,
     withDeps: req.withDeps ?? true,
     ...(opts.groups ? { groups: opts.groups } : {}),
     ...(opts.defaultMode ? { defaultMode: opts.defaultMode } : {}),
     ...(opts.featureMode ? { featureMode: opts.featureMode } : {}),
-  });
+  };
+  let plan = buildPlan(all, selected, planOptions);
   let shardNote: string[] = [];
   if (req.shard) {
     let spec;
@@ -265,14 +274,7 @@ export async function prepareRun(req: RunRequest = {}): Promise<PreparedRun> {
     const total = plan.nodes.length;
     const keep = new Set(sh.ids);
     const shardSelection = projects.length ? plan.nodes.filter((n) => keep.has(n.id)).map((n) => n.scenario) : all.filter((s) => keep.has(s.id));
-    plan = buildPlan(all, shardSelection, {
-      ...(projects.length ? { projects } : {}),
-      workers: opts.workers ?? 1,
-      withDeps: false,
-      ...(opts.groups ? { groups: opts.groups } : {}),
-      ...(opts.defaultMode ? { defaultMode: opts.defaultMode } : {}),
-    ...(opts.featureMode ? { featureMode: opts.featureMode } : {}),
-    });
+    plan = buildPlan(all, shardSelection, { ...planOptions, withDeps: false });
     shardNote = [
       `shard ${spec.index}/${spec.count}: ${sh.ids.length} of ${total} scenario(s); estimated load per shard: ${sh.loads.map((l) => `${Math.round(l)}ms`).join(', ')}`,
       ...(!runs.length ? ['shard: no run history, scenarios weighted equally (enable `history: true` and run once for duration-based balancing)'] : []),
@@ -501,7 +503,11 @@ export async function runBddr(req: RunRequest = {}): Promise<RunOutcome> {
     : undefined;
   const controller = new AbortController();
   let interrupted = false;
-  const forwardAbort = () => controller.abort(req.signal?.reason ?? new CancellationError());
+  const forwardAbort = () => {
+    interrupted = true;
+    controller.abort(req.signal?.reason ?? new CancellationError());
+    pool?.kill();
+  };
   if (req.signal?.aborted) forwardAbort();
   else req.signal?.addEventListener('abort', forwardAbort, { once: true });
   const runTimeoutMs = opts.runTimeout !== undefined ? toMs(opts.runTimeout, 'runTimeout') : 0;

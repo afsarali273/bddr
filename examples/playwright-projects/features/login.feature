@@ -1,7 +1,7 @@
 @ui
 Feature: Log in to the shop
 
-  @group:checkout
+  @group:checkout @smoke
   Scenario: Correct password
     Given I am on the login page
     When I log in as "ana" with "secret"

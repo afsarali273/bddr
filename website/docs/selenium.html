@@ -106,6 +106,7 @@ Then('I see the heading', async ({ wait, selenium: { By, until } }) =&gt; {
         <tr><td><code>headless</code></td><td><code>true</code></td><td><code>-D headed=true</code> shows the browser. Safari has no headless mode.</td></tr>
         <tr><td><code>args</code></td><td></td><td>Extra browser arguments such as <code>'--lang=de'</code> or <code>'--incognito'</code>.</td></tr>
         <tr><td><code>capabilities</code></td><td></td><td>Extra W3C capabilities. Vendor <code>args</code> are combined with the ones above.</td></tr>
+        <tr><td><code>capabilityMode</code></td><td><code>'merge'</code></td><td><code>'passthrough'</code> sends the provider’s W3C capability object to Selenium without bddr adding a browser name or browser arguments.</td></tr>
         <tr><td><code>server</code></td><td></td><td>A remote endpoint such as a Selenium Grid or a cloud provider: <code>'http://grid:4444'</code>. <code>-D server=</code> overrides.</td></tr>
         <tr><td><code>baseURL</code></td><td></td><td>Base of <code>open('/path')</code>. <code>-D baseURL=</code> overrides.</td></tr>
         <tr><td><code>windowSize</code></td><td></td><td><code>{ width, height }</code>.</td></tr>
@@ -137,7 +138,7 @@ projects: [
         <figure class="code-block"><pre><code class="lang-bash">$ npx bddr run -D browser=firefox
 $ npx bddr run -D headed=true --workers 1
 $ npx bddr run -D server=http://grid:4444 --pool process --workers 4</code></pre></figure>
-        <aside class="callout note"><p class="callout-title">What has been verified</p><p>The showcase's 33 scenarios pass on Firefox. Chrome, Edge, Safari and a remote Grid have not been run yet.</p></aside>
+        <aside class="callout note"><p class="callout-title">Verified on Grid</p><p>Chrome and Chrome-narrow passed 13 scenarios through Selenium Grid, including setup. See the <a href="remote-browsers.html#selenium-grid-walkthrough">walkthrough and console output</a>.</p></aside>
         <p>See <code>examples/selenium-offline</code> for an offline project, <code>examples/selenium-projects</code> for the same suite on Chrome, Firefox and a narrow window in one run (<a href="projects.html">projects</a>), and <code>examples/selenium-showcase</code> for 33 scenarios against public sites.</p>
 
         <nav class="pager" aria-label="Previous and next page"></nav>

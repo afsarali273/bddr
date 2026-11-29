@@ -63,6 +63,8 @@ export interface DriverOptions {
   args: string[];
   /** Extra W3C capabilities (merged over the plugin's; `goog:chromeOptions` / `moz:firefoxOptions` args are combined). */
   capabilities: Record<string, unknown>;
+  /** Remote only: pass `capabilities` to Selenium without injecting browser names or browser arguments. */
+  capabilityMode?: 'merge' | 'passthrough';
   /** Remote WebDriver endpoint: a Selenium Grid or cloud provider, 'http://grid:4444'. `-D server=` overrides. */
   server: string;
   /** Window size. */
@@ -130,27 +132,35 @@ export function createSeleniumPlugin(load: () => Promise<SeleniumModule> = loadP
       const start = async (ctx: RunContext, extra: Partial<DriverOptions> = {}): Promise<WebDriver> => {
         const o = O(ctx);
         const selenium = await ctx.fixture('selenium');
-        const name = (extra.browser ?? ctx.params['browser'] ?? o.browser ?? 'chrome') as BrowserName;
-        if (!BROWSERS.includes(name)) throw new Error(`@bddr/selenium: browser must be ${BROWSERS.join(', ')} (got "${name}")`);
-        const headed = bool(ctx.params['headed']);
-        const headless = extra.headless ?? (headed !== undefined ? !headed : (o.headless ?? true));
         const server = extra.server ?? ctx.params['server'] ?? o.server;
-
         const capabilities: Record<string, unknown> = { ...o.capabilities, ...extra.capabilities };
-        if (name !== 'safari') {
-          const vendor = VENDOR[name];
-          const own = (capabilities[vendor.key] ?? {}) as { args?: string[] };
-          capabilities[vendor.key] = {
-            ...own,
-            args: [...(own.args ?? []), ...(o.args ?? []), ...(extra.args ?? []), ...(headless ? [vendor.headless] : [])],
-          };
-        }
-
-        // withCapabilities() replaces the builder's capabilities (browserName included), so it goes first.
         let builder = new selenium.Builder();
-        if (Object.keys(capabilities).length > 0) builder = builder.withCapabilities(capabilities);
-        builder = builder.forBrowser(name);
-        if (server) builder = builder.usingServer(server);
+        if ((extra.capabilityMode ?? o.capabilityMode) === 'passthrough') {
+          const remote = server ?? process.env['SELENIUM_REMOTE_URL'];
+          if (!remote?.trim()) throw new Error('@bddr/selenium: capabilityMode "passthrough" requires a remote WebDriver server');
+          if (typeof capabilities['browserName'] !== 'string' || !capabilities['browserName'].trim()) {
+            throw new Error('@bddr/selenium: capabilityMode "passthrough" requires capabilities.browserName');
+          }
+          // Selenium's global environment overrides could otherwise replace the supplied browser and endpoint.
+          builder = builder.disableEnvironmentOverrides().withCapabilities(capabilities).usingServer(remote);
+        } else {
+          const name = (extra.browser ?? ctx.params['browser'] ?? o.browser ?? 'chrome') as BrowserName;
+          if (!BROWSERS.includes(name)) throw new Error(`@bddr/selenium: browser must be ${BROWSERS.join(', ')} (got "${name}")`);
+          const headed = bool(ctx.params['headed']);
+          const headless = extra.headless ?? (headed !== undefined ? !headed : (o.headless ?? true));
+          if (name !== 'safari') {
+            const vendor = VENDOR[name];
+            const own = (capabilities[vendor.key] ?? {}) as { args?: string[] };
+            capabilities[vendor.key] = {
+              ...own,
+              args: [...(own.args ?? []), ...(o.args ?? []), ...(extra.args ?? []), ...(headless ? [vendor.headless] : [])],
+            };
+          }
+          // withCapabilities() replaces the builder's capabilities, so it goes before forBrowser().
+          if (Object.keys(capabilities).length > 0) builder = builder.withCapabilities(capabilities);
+          builder = builder.forBrowser(name);
+          if (server) builder = builder.usingServer(server);
+        }
         const driver = await (builder.build() as ThenableWebDriver);
         try {
           const timeouts = {

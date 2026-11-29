@@ -19,7 +19,8 @@ The single source of truth for "where are we" and the session history. Update it
 ## Next up
 
 The ordered list is in [STATUS.md](STATUS.md) section 4.1: release readiness for v0.1 (retake screenshots, run the live
-showcases, CI), then the VS Code extension, Phase 6 leftovers, and the Java and Python ports.
+showcases, CI), then [cross-platform extension verification](design/vscode.md), Phase 6 leftovers, and the Java and Python ports.
+The [remote browser guide](REMOTE-BROWSERS.md) includes the Grid and cloud settings for a credentialed provider smoke run.
 
 Parked by the owner for a later phase: **code-linked Markdown specs** (see `docs/design/code-linked-markdown.md`) and callable
 scenarios. Do not start them without the owner.
@@ -474,3 +475,100 @@ Worked directly in the user's folder via device shell.
 - Plugin READMEs, website pages (Playwright, Selenium, axios, Projects), FIXTURES.md and root `tsconfig.test.json`
   (excludes the standalone examples) updated.
 
+### 2026-11-28: complete live feature verification
+- Added [FEATURE-VERIFICATION.md](FEATURE-VERIFICATION.md), an evidence-backed audit of the core, plugin, offline,
+  project and live showcase examples, with exact commands, counts, environment details and remaining gaps.
+- Root verification remains green: 487 tests. Playwright plugin 18/18, Selenium plugin 13/13, axios offline 6/6,
+  Playwright offline 6/6, and Playwright showcase 139/139 scenarios (569/569 steps; one intentional retry recovered).
+- Rebuilt the local Playwright and Selenium plugin packages before testing project examples. Playwright projects passed
+  18/18, Firefox selection 6/6, matrix 16/16, process-pool project 6/6 and mobile `--no-deps` 5/5. Selenium Firefox
+  projects passed 7/7; Chrome projects are blocked by local ChromeDriver 140 versus Chrome 158.
+- Selenium showcase validation passed and Firefox smoke passed 5/5; its 33 Chrome scenarios are environment-blocked by
+  the same driver mismatch.
+- Finding: the npm 0.1.1 plugin `dist` artifacts used by a clean consumer install do not yet contain the new
+  project-aware `projectOptions()` integration. Publish rebuilt plugin artifacts before calling project support
+  consumer-ready. Remaining design gaps are per-project workers/retry/timeouts, teardown projects, and project-aware
+  Cucumber Messages/living docs.
+
+### 2026-11-28: remote browsers and cloud capabilities
+
+- Added Selenium's opt-in `capabilityMode: 'passthrough'` and Playwright `cdpOptions` for remote authentication and
+  connection settings. Both work in plugin defaults and `projects[].use`; existing local launch defaults remain compatible.
+- Checked provider capability serialization with the real Selenium client against a loopback endpoint. Verified Firefox
+  and Chrome through a local Grid 4.39.0, Playwright WebSocket and CDP against real Chromium, and Playwright's experimental
+  Chrome launch via the same Grid. Public cloud account features remain unverified.
+- Re-ran the Selenium Chrome and Chrome-narrow projects through Grid with ChromeDriver 158. All 13 scenarios and 33 steps passed.
+- Root verification passed (487 tests), along with Playwright (18 tests) and Selenium (14 tests).
+  See [REMOTE-BROWSERS.md](REMOTE-BROWSERS.md), [FEATURE-VERIFICATION.md](FEATURE-VERIFICATION.md#remote-browser-verification)
+  and ADR-030.
+
+### 2026-11-28: illustrated remote browser documentation
+
+- Added the Remote browsers page under Plugins, linked from Playwright, Selenium and Projects. It includes Grid and
+  WebSocket walkthroughs, capability and CDP configuration, a generated illustration, and a screenshot from the actual Grid report.
+- Captured the Selenium Grid run with 13 scenarios and 33 steps and re-ran the documented Playwright WebSocket command
+  with 6 scenarios and 17 steps. Checked the generated page and links in Chromium at desktop and mobile widths.
+- `npm run verify` passed all 487 core tests and the built-in examples.
+
+### 2026-11-29: complete remote browser configuration examples
+
+- Matched the Selenium and Playwright multi-project examples across the website and Markdown guide. The page also
+  includes complete plugin-only WebDriver, WebSocket and CDP configs for a single endpoint.
+- Ran the documented configurations with a local WebDriver test endpoint, a real Playwright browser server and
+  Chromium CDP. Verified the single-target tabs on mobile. `npm run verify` passed all 487 core tests.
+
+### 2026-11-29: BrowserStack and LambdaTest cloud examples
+
+- Added complete Playwright configs for BrowserStack and LambdaTest (TestMu AI) to the Remote browsers page, with a
+  shared SauceDemo feature and step, provider capability and credential settings, CLI commands, and HTML report paths.
+- Checked both endpoint formats with dummy credentials. The shared scenario passed through a local WebSocket browser
+  for both configs. Verified the docs tabs and link on desktop and mobile. Live cloud accounts remain unverified.
+- `npm run verify` passed all 487 core tests and the built-in examples.
+
+### 2026-11-29: profiles and projects walkthrough
+
+- Cross-linked the existing Profiles and Projects pages, documented the config merge behavior, and added a worked
+  example using `smoke` and `ci` profiles in `examples/playwright-projects`.
+- Verified the smoke command on Chromium and Firefox (3 scenarios, 10 steps, HTML report) and the Firefox CI command
+  (6 scenarios, 17 steps, JUnit report). The default Playwright example still passes all 18 scenarios and 52 steps.
+- Checked the docs links at desktop and mobile widths. Root verification passed all 487 core tests.
+
+### 2026-11-29: serial project batches and groups
+
+- Changed project runs to serial batches by default, preserving parallel scenario and group scheduling within each
+  batch. Added `projectMode: 'parallel'` and a one-run `--set projectMode=parallel` override. The plan shows the mode
+  and batch order. Independent projects continue after failure unless a run-wide stop is in effect.
+- Preserved project dependencies and group retry ordering. Process-pool worker affinity now distinguishes each
+  project's serial feature or rule. Updated conformance coverage and ADR-031.
+- Added the groups-with-projects walkthrough, including per-browser setup and shared setup. The orchestration example
+  stores orders per project so reports stay independent. Both modes passed all 18 orchestration scenarios.
+- Verified Playwright default and opt-in smoke runs, the full 18-scenario example, and a parallel process-pool journey.
+  Event traces confirmed checkout concurrency within a project and the shared payments lock across projects.
+  Root verification passed all 492 core tests.
+
+### 2026-11-29: runnable fixture cookbook
+
+- Expanded the Fixtures page with complete code for worker and scenario fixtures, retry isolation, cleanup artifacts,
+  a serial feature fixture with `afterScenario`, Playwright page-object injection, API requests and a shared page.
+  The docs builder reads the full files from the examples to keep published code in sync.
+- `examples/fixtures` passed 4/4 inline, 4/4 under the process pool, and 8/8 across two projects. Checked the failed cart
+  and draft attachments in the event streams. `examples/playwright-offline` passed 6/6.
+- Verified the API-only scenarios with no browser binaries available, checked all code blocks and tabs on desktop and
+  mobile, and passed `npm run verify` (492 core tests).
+
+### 2026-11-29: VS Code extension preview
+
+- Added the staged TypeScript, Java and Python [extension plan](design/vscode.md) and a runnable preview in
+  `extensions/vscode`. It offers tag help, step suggestions, glue navigation, run settings and suite/feature/scenario execution.
+- `bddr steps --json --bindings <file>` resolves outline rows, scoped steps and decorated glue from the runtime registry.
+  Fixed source locations for project paths containing spaces.
+- The real VS Code host ran one selected scenario, one feature and the 13-scenario offline suite. Its Node debugger
+  hit the TypeScript method breakpoint. Root verification passed 496 tests. Next is event-backed Test Explorer integration.
+
+### 2026-11-29: VS Code 0.2.0
+
+Test Explorer, named configurations and the language server landed. The macOS host exercised two project copies, individual outline rows, retry, skip, cancellation, Markdown and French unsaved edits. Three screenshots are in the extension guide. Native-port end-to-end checks await the Java and Python runtimes.
+
+### 2026-11-29: trace dependencies in the HTML report
+
+Execution → Dependencies now shows prerequisites, dependents, edge origins and group member results. Browser checks covered the checkout → reports soft dependency, reverse traversal, and opening the login result on mobile. Earlier event files can omit edge origins and group failure policies.

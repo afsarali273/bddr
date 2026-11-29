@@ -1,4 +1,5 @@
 import { relative, resolve, isAbsolute } from 'node:path';
+import type { ParsedSpec } from '@bddr/core';
 import type { SupportRegistry } from '@bddr/runtime';
 
 /**
@@ -102,6 +103,28 @@ export function buildStepCatalogue(registry: SupportRegistry, rootDir: string): 
       deps: [...f.deps],
       ...loc(f.location),
     })),
+  };
+}
+
+/** Source positions from the compiled spec, with definition IDs from the same catalogue. */
+export function buildFileBindings(registry: SupportRegistry, spec: ParsedSpec) {
+  return {
+    uri: spec.uri,
+    featureLine: spec.feature?.line,
+    dialect: spec.feature?.language,
+    errors: spec.errors,
+    scenarios: spec.scenarios.map((s) => {
+      const tags = s.tags.map((t) => t.name);
+      return {
+        id: s.id, name: s.name, line: s.line, declarationLine: s.declarationLine ?? s.line, tags,
+        steps: s.steps.map((step) => {
+          const match = registry.analyzeMatch(step.text, tags);
+          const definitions = match.kind === 'match' ? [match.definition] : match.kind === 'ambiguous' ? match.candidates : [];
+          return { line: step.line, text: step.text, definitions: definitions.map((d) => d.id),
+            ...(match.kind === 'undefined' ? { snippet: registry.snippetFor(step) } : {}) };
+        }),
+      };
+    }),
   };
 }
 

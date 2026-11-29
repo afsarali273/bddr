@@ -7,6 +7,7 @@ import { createPlaywrightPlugin, type PlaywrightPluginOptions } from '../src/ind
 /** A fake `playwright` module that records what the plugin does. */
 function fakePlaywright() {
   const calls: string[] = [];
+  const connections: Array<{ url: string; options: unknown }> = [];
   let pages = 0;
   const video = (id: number) => ({
     saveAs: async (p: string) => void calls.push(`video save ${id} ${p.split('/').slice(-2).join('/')}`),
@@ -52,8 +53,16 @@ function fakePlaywright() {
         calls.push(`launch ${name} headless=${String(opts['headless'])}${opts['channel'] ? ` channel=${String(opts['channel'])}` : ''}`);
         return make();
       },
-      connect: async (url: string) => (calls.push(`connect ${name} ${url}`), make()),
-      connectOverCDP: async (url: string) => (calls.push(`cdp ${url}`), make()),
+      connect: async (url: string, options: unknown) => {
+        connections.push({ url, options });
+        calls.push(`connect ${name} ${url}`);
+        return make();
+      },
+      connectOverCDP: async (url: string, options: unknown) => {
+        connections.push({ url, options });
+        calls.push(`cdp ${url}`);
+        return make();
+      },
     };
   };
   const module = {
@@ -69,7 +78,7 @@ function fakePlaywright() {
       },
     },
   };
-  return { calls, load: async () => module as never };
+  return { calls, connections, load: async () => module as never };
 }
 
 async function run(options: PlaywrightPluginOptions, src: string, params: Record<string, string> = {}, workers = 1, expectLoader?: () => Promise<never>, projects?: ProjectSpec[]) {
@@ -212,14 +221,22 @@ describe('@bddr/playwright', () => {
   });
 
   it('testIdAttribute, connect and cdpUrl are passed to Playwright', async () => {
-    const a = await run({ testIdAttribute: 'data-test', connect: { wsEndpoint: 'ws://grid:3000' } }, TWO);
-    assert.ok(a.calls.includes('testid data-test'));
-    assert.ok(a.calls.includes('connect chromium ws://grid:3000'));
-    assert.ok(!a.calls.some((c) => c.startsWith('launch')));
-    const b = await run({ cdpUrl: 'http://localhost:9222' }, TWO);
-    assert.ok(b.calls.includes('cdp http://localhost:9222'));
-    const c = await run({ cdpUrl: 'http://x', browser: 'firefox' }, TWO);
-    assert.match(c.errors[0]!, /cdpUrl needs browser "chromium"/);
+    const wsUrl = 'wss://cloud.test/playwright?caps=%7B%22vendor%3Aoptions%22%3A%7B%22video%22%3Atrue%7D%7D';
+    const cdpUrl = 'https://cloud.test/cdp';
+    const wsOptions = { headers: { Authorization: 'Bearer test-token' }, timeout: 2000, exposeNetwork: '<loopback>' };
+    const cdpOptions = { headers: { Authorization: 'Bearer cdp-token' }, timeout: 3000 };
+    const { result, calls, connections } = await run({ testIdAttribute: 'data-test' }, TWO, {}, 1, undefined, [
+      { name: 'ws', use: { playwright: { browser: 'firefox', connect: { wsEndpoint: wsUrl, options: wsOptions } } } },
+      { name: 'cdp', use: { playwright: { cdpUrl, cdpOptions } } },
+    ]);
+    assert.equal(result.success, true);
+    assert.ok(calls.includes('testid data-test'));
+    assert.ok(calls.includes(`connect firefox ${wsUrl}`));
+    assert.ok(calls.includes(`cdp ${cdpUrl}`));
+    assert.ok(!calls.some((c) => c.startsWith('launch')));
+    assert.deepEqual(connections, [{ url: wsUrl, options: wsOptions }, { url: cdpUrl, options: cdpOptions }]);
+    const unsupported = await run({ cdpUrl, browser: 'firefox' }, TWO);
+    assert.match(unsupported.errors[0]!, /cdpUrl needs browser "chromium"/);
   });
 
   it('newContext opens extra isolated contexts and closes them after the scenario', async () => {

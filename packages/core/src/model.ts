@@ -121,6 +121,8 @@ export interface ScenarioInstance {
   /** Key/value view of tags. Key-only tags map to 'true'. Last one wins. */
   meta: Record<string, string>;
   steps: StepInstance[];
+  /** Source scenario header, including for expanded example rows. */
+  declarationLine?: number;
   /** Present when this instance came from a Scenario Outline row. */
   example?: ExampleRef;
   /**

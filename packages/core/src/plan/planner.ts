@@ -488,7 +488,7 @@ function buildProjectsPlan(all: readonly ScenarioInstance[], selected: readonly 
       else if (d === p.name) errors.push({ message: `projects.${p.name}.dependsOn: a project cannot depend on itself` });
     }
   }
-  // project dependency cycles
+  // Detect cycles and record prerequisite-first order by finishing each DFS visit after its dependencies.
   const visiting = new Set<string>();
   const done = new Set<string>();
   const cycleAt = (n: string, path: string[]): string[] | undefined => {
@@ -626,7 +626,11 @@ function buildProjectsPlan(all: readonly ScenarioInstance[], selected: readonly 
       for (const t of before) if (!n.deps.some((d) => d.target === t.id)) n.deps.push({ target: t.id, soft: false, via: `project:${t.project}` });
     }
   }
-  return { nodes, byId, groups, workers: options.workers ?? 1, errors, projects };
+  const projectMode = options.projectMode ?? 'serial';
+  return {
+    nodes, byId, groups, workers: options.workers ?? 1, errors, projects, projectMode,
+    ...(projectMode === 'serial' ? { projectOrder: [...done].filter((name) => inPlan.has(name)) } : {}),
+  };
 }
 
 export type { PlanDependency };

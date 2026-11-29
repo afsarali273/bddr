@@ -1,9 +1,11 @@
 /** `bddr steps`: the step catalogue that editors, tools and the other language ports read. */
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { parseLocation, type StepCatalogue } from '../src/catalogue.js';
+import { buildFileBindings, parseLocation, type StepCatalogue } from '../src/catalogue.js';
 
 const bin = fileURLToPath(new URL('../dist/bin.js', import.meta.url));
 const project = fileURLToPath(new URL('./fixtures/catalogue-project/', import.meta.url));
@@ -46,6 +48,30 @@ describe.skipIf(!built)('bddr steps (built)', () => {
       ['db', 'worker', []],
       ['repo', 'scenario', ['db']],
     ]);
+  });
+
+  it('binds expanded steps by row and effective tags, keeping inline tags out of the match', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'bddr bindings '));
+    try {
+      const file = join(dir, 'outline.feature');
+      writeFileSync(file, [
+        'Feature: Scope', '  Background:', '    Given a plain step',
+        '  Scenario Outline: row <n>', '    Given I have <n> apples @repeat:2',
+        '    When I EAT 2 of them', '    Then a slow step',
+        '    @slow', '    Examples:', '      | n |', '      | 2 |',
+        '    Examples:', '      | n |', '      | 3 |',
+      ].join('\n'));
+      const result = bddr('steps', '--json', '--bindings', file);
+      expect(result.code, result.err).toBe(0);
+      const data = JSON.parse(result.out) as StepCatalogue & { bindings: ReturnType<typeof buildFileBindings> };
+      const [first, second] = data.bindings.scenarios;
+      expect(data.bindings.errors).toEqual([]);
+      expect([first!.declarationLine, first!.line, second!.line]).toEqual([4, 11, 14]);
+      expect(first!.steps.map(s => s.line)).toEqual([3, 5, 6, 7]);
+      expect(first!.steps[1]!.text).toBe('I have 2 apples');
+      expect(first!.steps.map(s => s.definitions)).toEqual(data.steps.map(s => [s.id]));
+      expect(second!.steps[3]!.definitions).toEqual([]);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 
   it('never leaks absolute paths (hook names, locations)', () => {

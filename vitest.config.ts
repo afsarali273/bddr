@@ -35,6 +35,6 @@ export default defineConfig({
     },
   },
   test: {
-    include: ['packages/*/test/**/*.test.ts', 'conformance/**/*.test.ts'],
+    include: ['packages/*/test/**/*.test.ts', 'extensions/*/test/**/*.test.ts', 'conformance/**/*.test.ts'],
   },
 });

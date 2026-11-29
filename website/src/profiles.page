@@ -4,7 +4,9 @@ desc: Name a set of overrides as a profile, and change any option for a single r
 lede: A profile is a named set of options, such as ci or smoke. For one-off changes, --set overrides any option without editing the config file.
 ---
 <h2>Profiles</h2>
-<cb title="bddr.config.ts">export default defineConfig({
+<cb title="bddr.config.ts">import { defineConfig } from '@bddr/cli';
+
+export default defineConfig({
   tags: 'not @wip',
   reporters: ['console'],
   profiles: {
@@ -19,9 +21,14 @@ $ npx bddr -p smoke</cb>
 <ul>
   <li><code>tags</code> are combined with <strong>and</strong>. The profile above runs <code>(not @wip) and (@smoke)</code>.</li>
   <li><code>params</code>, <code>groups</code> and <code>retry</code> are merged key by key.</li>
-  <li>Every other option, such as <code>reporters</code>, is replaced.</li>
+  <li>Every other option, such as <code>reporters</code> or <code>projects</code>, is replaced when the profile supplies it. An omitted option keeps its base value.</li>
 </ul>
 <p>A profile also picks the data folder: <code>-p qa</code> reads <code>data/qa/file</code> first. See <a href="data-files.html">Data files</a>. An unknown profile is a usage error that lists the profiles that exist.</p>
+
+<h2>Combine a profile with projects</h2>
+<p>A profile changes the settings for the whole run. <a href="projects.html">Projects</a> create scenario copies for different targets, such as Chromium and Firefox. In the Playwright projects example, this command applies the smoke filter and runs the matching login on both browsers.</p>
+<cb lang="bash">$ npx bddr run --profile smoke --project chromium --project firefox</cb>
+<p>See <a href="projects.html#profiles-vs-projects">Profiles vs projects</a> for the example config, setup dependency, and actual results.</p>
 
 <h2>--set: override anything for one run</h2>
 <cb lang="bash">$ npx bddr --set workers=6
@@ -33,6 +40,7 @@ $ npx bddr --set retry.scenario=2 --set retry.delay=500</cb>
   <li>The part before <code>=</code> is a path into the config. Dots go deeper.</li>
   <li>The value is read as JSON when it can be: numbers, <code>true</code>, <code>false</code>, arrays, objects. Anything else is text.</li>
   <li><code>--set</code> repeats.</li>
+  <li><code>--set</code> applies after profile selection. For a project setting, address it by name, for example <code>--set projects.firefox.use.playwright.headless=false</code>.</li>
   <li>A <code>--set</code> replaces the whole value at that path. Setting <code>reporters</code> replaces the whole list.</li>
   <li>Top-level names are checked: <code>--set wokers=6</code> is a usage error that lists the valid names.</li>
 </ul>
@@ -43,10 +51,11 @@ $ npx bddr --set retry.scenario=2 --set retry.delay=500</cb>
 <p>Each <code>-D key=value</code> sets <code>ctx.params.key</code>. The plugins read their own overrides from here, such as <code>browser</code>, <code>headed</code>, <code>baseURL</code> and <code>token</code>.</p>
 
 <h2>Which wins</h2>
+<p>For ordinary run options, bddr loads the base config, applies the profile, applies <code>--set</code>, then applies run flags. <code>--tags</code> adds a filter with <strong>and</strong>. <code>-D</code> wins over matching project parameters.</p>
+<p>Scenario retry settings have a more specific order.</p>
 <ol>
-  <li>A tag on the scenario, such as <code>@retry:3</code>, beats everything.</li>
-  <li>Then the group's setting, such as <code>groups.x.retry</code>.</li>
-  <li>Then a command-line flag such as <code>--retry 1</code>, <code>--set</code> or <code>-D</code>.</li>
+  <li>The scenario tag, such as <code>@retry:3</code> or <code>@noRetry</code>.</li>
+  <li>The group's <code>scenarioRetry</code> setting.</li>
+  <li>The run-level default, which can be overridden with <code>--retry 1</code> or <code>--set retry.scenario=1</code>.</li>
   <li>Then the profile, then the base config.</li>
 </ol>
-<p>Flags that have a matching option, such as <code>-w</code>, <code>-t</code> and <code>-r</code>, win over the config file the same way <code>--set</code> does.</p>

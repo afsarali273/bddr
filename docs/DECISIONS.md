@@ -270,3 +270,34 @@ per project (simpler isolation, but no shared worker budget, locks or one summar
 **Consequences.** Without `projects` nothing changes. The Java and Python ports implement the same rules (conformance).
 Project names cannot be only digits (ids already use `@<line>` for collisions).
 
+## ADR-030 Remote browser configuration belongs to the plugin (2026-11-28)
+
+**Decision.** Use the same project settings as local browsers. Selenium sends W3C capabilities to the configured
+WebDriver endpoint. Its opt-in passthrough mode uses the browser name and capability keys supplied by the provider
+configuration and disables Selenium's global overrides for that session. Merge mode preserves existing defaults.
+Playwright uses its native WebSocket or Chromium CDP API, forwarding endpoint and connection options to the client.
+Its experimental Grid transport uses Playwright's documented environment variables.
+
+**Consequences.** Each cloud endpoint uses its own capability format, authentication and supported features. The
+runner and fixture lifecycle stay the same. See [REMOTE-BROWSERS.md](REMOTE-BROWSERS.md) for configuration and
+the scope of Playwright's process-wide Grid settings.
+
+## ADR-031 Project batches are serial by default (2026-11-29)
+
+**Decision.** Separate project scheduling from scenario concurrency. `projectMode: 'serial'` gives one project at a
+time access to the run's worker slots, in config order with dependencies promoted. A batch settles all scenario and
+group retries before the next starts. `projectMode: 'parallel'` lets projects overlap in the shared worker pool.
+
+**Consequences.** Independent projects still run after a failed batch unless the run stops. Existing hard project
+dependencies continue to propagate failures. Batches are scheduling boundaries within one run and do not add
+dependency edges or change worker fixture lifetimes. The plan renders the selected mode and serial project order.
+
+
+## ADR-032 Resolve editor bindings in the project runtime (2026-11-29)
+
+The VS Code extension asks the runner for a compiled feature and its matched definition IDs through
+`steps --json --bindings <file>`. This additive query extends ADR-028. The existing catalogue command keeps its schema
+and output. Outline expansion, parameter types and tag scopes use the same rules as validation. File, line and
+definition IDs suffice for navigation and selecting the owning scenario. The editor launches one normal CLI run per
+selection so projects, dependencies and retries stay under runner control. Future ports can provide the same bindings
+and supply their own executable and debugger. [Milestones and acceptance criteria](design/vscode.md)

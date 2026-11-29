@@ -1,8 +1,8 @@
 import { strict as assert } from 'node:assert';
-import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AfterAll, AfterGroup, BeforeAll, BeforeGroup, BeforeWorker, Given, Then, When, log } from '@bddr/runtime';
+import { AfterAll, AfterGroup, BeforeAll, BeforeGroup, BeforeWorker, Given, Then, When, log, type RunContext } from '@bddr/runtime';
 import { fakeScreenshot } from './fake-screenshot.js';
 
 /** A helper outside any step: the global `log` is attributed to the running scenario. */
@@ -17,20 +17,24 @@ const paymentGateway = {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * Fake backend: a file created once per run (BeforeAll runs once, in the parent process). Its path goes into the
- * run store, which worker processes receive a copy of, so this works with `--pool process` too.
+ * Fake backend: a directory created once per run (BeforeAll runs once, in the parent process). Its path goes into
+ * the run store, which worker processes receive a copy of, so this works with `--pool process` too. Each project
+ * writes a separate order file so its report only counts its own orders.
  * (An in-memory array would only be shared with `pool: 'inline'`.)
  */
 BeforeAll((ctx) => {
   const dir = mkdtempSync(join(tmpdir(), 'bddr-shop-'));
-  writeFileSync(join(dir, 'orders.txt'), '');
   ctx.run.set('backend', dir);
 });
 AfterAll((ctx) => rmSync(ctx.run.get<string>('backend'), { recursive: true, force: true }));
 BeforeWorker((ctx) => ctx.log.debug(`worker ${process.env['BDDR_WORKER_ID'] ?? 'inline'} ready (pid ${process.pid})`));
 
-const backend = (ctx: { run: { get<T>(k: string): T } }) => join(ctx.run.get<string>('backend'), 'orders.txt');
-const orders = (ctx: { run: { get<T>(k: string): T } }) => readFileSync(backend(ctx), 'utf8').split('\n').filter(Boolean);
+type OrderContext = Pick<RunContext, 'run' | 'project'>;
+const backend = (ctx: OrderContext) => join(ctx.run.get<string>('backend'), ctx.project ? `orders-${ctx.project.name}.txt` : 'orders.txt');
+const orders = (ctx: OrderContext) => {
+  const file = backend(ctx);
+  return existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean) : [];
+};
 
 BeforeGroup('@group:checkout', (ctx) => {
   ctx.group.set('cart-service', 'http://localhost:4000');

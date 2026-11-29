@@ -1,6 +1,6 @@
 # bddr: status overview (done so far and what remains)
 
-_Last updated: 2026-11-28 (projects; the bddr migrate codemod removed)._
+_Last updated: 2026-11-29 (VS Code extension preview)._
 
 This is the one-page answer to "what does bddr do today, and what is left?". It is a summary: details live in
 [IMPLEMENTATION.md](IMPLEMENTATION.md) (how), [DECISIONS.md](DECISIONS.md) (why), [ROADMAP.md](ROADMAP.md) (task
@@ -22,17 +22,17 @@ replaceable adapters. TypeScript first, with Java and Python ports planned (same
 | 2 Data-driven specs | CSV/TSV/JSON/YAML/XLSX via `@data:` | 🟡 Data core and gate done; composite steps left |
 | 3 Orchestration | Groups, dependencies, locks, priorities, parallel/serial, worker processes, logging, step repeat/retry | ✅ Done |
 | 4 Resilience | Scenario/group/run retry, flaky, quarantine, rerun + merge, soft asserts, cancellation and time budgets | ✅ Done |
-| 5 Reporting + DX | HTML v3 (timeline, dependency graph, history), run history + flakiness score, `bddr history`, living docs, debug, watch, `--shard`, Cucumber Messages | ✅ Done except the VS Code extension |
+| 5 Reporting + DX | HTML v3 (timeline, dependency graph, history), run history + flakiness score, `bddr history`, living docs, debug, watch, `--shard`, Cucumber Messages | 🟡 VS Code TypeScript preview available; Test Explorer and language server available |
 | 6 Ecosystem | Playwright, Selenium and axios plugins, documentation site; still to do: plugin API extension points, HTTP steps, Allure, AI step catalogue/MCP, npm release, v1.0 | 🟡 Plugins and docs done; the rest left |
 | 7 Java port | JUnit Platform engine, same config/events/conformance | ⬜ Not started |
 | 8 Python port | pytest-style runner over the same config, events and conformance suite | ⬜ Not started (planned) |
 | Parked | Code-linked Markdown specs; callable scenarios | ⏸ Owner decision: later |
 
-**Health:** `npm run verify` is green: 487 tests (unit, conformance, CLI end to end), plus the offline example projects. Plugin suites: Playwright 18, Selenium 13, axios 10.
-The optional live `examples/playwright-showcase` project is independently green: 125 scenarios / 523 steps across 13
-feature files against The Internet, SauceDemo, TodoMVC, JSONPlaceholder, DummyJSON, Playwright documentation and HTTPBin
-(not part of root verify because it requires network access and a Chromium download). Six scenarios are deliberately
-ungrouped and run without named-group scheduling.
+**Health:** `npm run verify` is green: 496 tests (unit, conformance, CLI end to end), plus the offline example projects. Plugin suites: Playwright 18, Selenium 13, axios 10.
+The live `examples/playwright-showcase` project is independently green: **139 scenarios / 569 steps** across 16 feature
+files against The Internet, SauceDemo, TodoMVC, JSONPlaceholder, DummyJSON, Playwright documentation and HTTPBin (not
+part of root verify because it requires network access). The complete live/project audit is in
+[FEATURE-VERIFICATION.md](FEATURE-VERIFICATION.md).
 
 ---
 
@@ -107,8 +107,16 @@ scope. Failure semantics (what is skipped and what still runs) are a documented 
   `@exclusive` are global; worker fixtures (the browser) are per project. ADR-029, [design/projects.md](design/projects.md).
 - CLI: `--project <name|glob>` (pulls in `dependsOn` projects unless `--no-deps`), `--matrix key=a,b` (projects from
   params), `--set projects.<name>.x=...`; params precedence config < project < `-D` (with a warning).
+- Projects run in serial batches by default. `projectMode: 'parallel'` or `--set projectMode=parallel` lets them
+  overlap in the shared worker pool. Both modes retain within-project scenario and group concurrency.
 - Plugins read `use.<plugin>` with `projectOptions()`: Playwright, Selenium and axios do. Reports: project badge,
   filter and card (HTML), a JUnit suite per feature and project, `[project]` in the console.
+- Live verification: Playwright projects pass 18/18 scenarios, including Chromium, Firefox, Pixel 7, API-only,
+  matrix, process-pool and `--no-deps` runs. Selenium Firefox selection passes 7/7. Chrome and Chrome-narrow pass
+  13/13 through Grid with a matching ChromeDriver. The evidence and clean-install artifact caveat are recorded in
+  [FEATURE-VERIFICATION.md](FEATURE-VERIFICATION.md).
+- The [Profiles vs projects walkthrough](../website/docs/projects.html#profiles-vs-projects) uses the Playwright example
+  to run the smoke profile on two browsers and the CI profile on Firefox.
 
 ### 2.8 Step-level repeat and retry (inline trailing tags)
 - `@repeat:N` (bulk data, e.g. create 100 users, with `{{i}}`/`{{n}}` placeholders), `@retry:N` (until it passes),
@@ -170,13 +178,15 @@ scope. Failure semantics (what is skipped and what still runs) are a documented 
 - Packages: `core` (model, parsing, plan, events), `runtime` (registry, executor, scheduler, pool), `reporters`, `cli`.
 - Plugins (separate packages, peer-dependent on the runtime, so the core has no browser or HTTP dependency): `@bddr/playwright`,
   `@bddr/selenium`, `@bddr/axios`.
+- Remote browsers: Selenium supports WebDriver Grid/cloud capability passthrough. Playwright supports native
+  WebSocket, Chromium CDP with connection options, and its experimental Selenium Grid path. See [REMOTE-BROWSERS.md](REMOTE-BROWSERS.md).
 - Ports and adapters: `SpecParser`, `TagExpressionEngine`, `StepExpressionEngine`. Cucumber libraries are imported only in `adapters/`.
 - Language-neutral **conformance suite** (9 features with expected JSON) that the Java port must also pass.
 - Runnable examples: `examples/basic`, `examples/orchestration`, `examples/resilience`; offline plugin examples
-  `examples/playwright-offline`, `examples/selenium-offline`, `examples/axios-offline` (npm 0.1.1); projects examples
-  `examples/playwright-projects` and `examples/selenium-projects` (repo packages until 0.2.0); the standalone `examples/selenium-showcase`
-  and the `examples/playwright-showcase` real project (125 UI/API scenarios across 13 feature files, powered by Playwright but
-  run by bddr).
+  `examples/playwright-offline`, `examples/selenium-offline`, `examples/axios-offline` (npm 0.1.1); project examples
+  `examples/playwright-projects` and `examples/selenium-projects` (repo packages until the project-aware release); the
+  standalone `examples/selenium-showcase` and `examples/playwright-showcase` real projects (139 Playwright UI/API
+  scenarios across 16 feature files, plus 33 Selenium scenarios, powered by bddr).
 - 26 ADRs recording the design decisions (ADR-026: the rename from bddx to bddr).
 - Documentation site in `website/` (about 40 pages, Architecture page, offline, no build step for readers), published to GitHub Pages
   by `.github/workflows/pages.yml`.
@@ -226,12 +236,14 @@ scenarioRetry, timeout), `defaultMode`, `logLevel`, `retry` (scenario, delay, ba
    - Retake the screenshots that still show "bddx": `first-run-terminal.png`, `debug-prompt.png`, `first-project-report.png` (and
      `data-driven-report.png`, which is a copy of it); capture a clean-pass `report-overview.png`. Needs a machine that can launch
      headless Chromium (this isn't possible from the cloud sandbox: no root to install the missing shared libs).
-   - Run the live `playwright-showcase` and `selenium-showcase` projects after the rename (not run since).
+   - DONE (2026-11-28): ran the live Playwright showcase (139/139) and Selenium showcase validation/Firefox smoke. Full
+     Selenium Chrome coverage is blocked until ChromeDriver matches the installed Chrome; see
+     [FEATURE-VERIFICATION.md](FEATURE-VERIFICATION.md).
    - CI workflow that runs `npm run verify`.
    - Small fixes: warn when `--shard` meets `@exclusive`; better default for `--results` in `bddr docs`; `AfterWorker` still runs after
      a failed `BeforeWorker` (cascading error).
 2. **Phase 5: the last item**
-   - VS Code extension and language server: step completion, go to definition.
+   - Verify the packaged extension on Windows and Linux and against the future Java and Python ports. The [TypeScript preview](../extensions/vscode/README.md) supports authoring, navigation, runs and debugging. See the [extension plan](design/vscode.md) for Java and Python.
 3. **Phase 6: ecosystem (remaining)**
    - Plugin API extension points: data loaders, reporters, parameter types, retry analyzers, plan modifiers.
    - HTTP step library (Karate-style JSON matching).

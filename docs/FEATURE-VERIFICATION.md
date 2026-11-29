@@ -1,0 +1,106 @@
+# Feature verification report
+
+_Audit date: 2026-11-28_
+
+This report records live verification of the framework features and the examples under `examples/`. It is intentionally
+separate from the design documents: a feature is marked **PASS** only when a command was executed and its result was
+observed. **BLOCKED** means the test could not exercise the framework because of the local browser/runtime environment.
+
+## Environment
+
+- macOS, Node.js `v23.8.0`, npm `10.9.2`
+- Google Chrome `158.0.8127.88`
+- Installed ChromeDriver `140.0.7339.80` (incompatible with Chrome 158)
+- Playwright `1.65.1`; Chromium and Firefox launch successfully
+- Selenium WebDriver `4.54.0` in the showcase and project examples
+- Network access was available for the public demo sites and APIs
+
+## Command results
+
+| Area | Command/result | Status |
+| --- | --- | --- |
+| Core framework | `npm install && npm run verify` — 36 test files, **487 tests passed**; basic, orchestration (inline/process), and resilience examples passed | **PASS** |
+| Fixture examples | `examples/fixtures` passed **4/4** inline and **4/4** with `--pool process`. Two named projects passed **8/8**. Event attachments confirmed the failed cart snapshot and both serial draft snapshots. | **PASS** |
+| Playwright plugin | `plugins/playwright: npm run verify` — **18/18** plugin tests | **PASS** |
+| Selenium plugin | `plugins/selenium: npm run verify` — **13/13** plugin tests | **PASS** |
+| Axios offline example | `examples/axios-offline: npm install && npm run verify` — **6/6 scenarios, 15/15 steps** | **PASS** |
+| Playwright offline example | `examples/playwright-offline: npm install && npm run verify` — **6/6 scenarios, 17/17 steps** | **PASS** |
+| Selenium offline example | `examples/selenium-offline: npm install && npm run verify` — validation passed; live run blocked by ChromeDriver/Chrome mismatch | **BLOCKED (environment)** |
+| Playwright projects | `examples/playwright-projects: npm run verify` — **18/18 scenarios, 52/52 steps**; setup, API, Chromium, Firefox and Pixel 7 mobile projects all passed | **PASS** |
+| Playwright project selection | `npm run test:firefox` — **6/6**; `npm run test:matrix` — **16/16**; process pool + project — **6/6**; `--project mobile --no-deps` — **5/5** | **PASS** |
+| Selenium projects | After rebuilding the local plugin package: validation passed and Firefox selection passed **7/7**. The direct Chrome launch hit the driver mismatch. Chrome and Chrome-narrow passed **13/13** through Grid, including setup. | **PASS via Grid** |
+| Playwright live showcase | `examples/playwright-showcase: npm install && npm run verify` — **139/139 scenarios, 569/569 steps**, one intentional flaky scenario recovered on retry | **PASS** |
+| Selenium live showcase | `examples/selenium-showcase: npm install && npm run verify` — validation passed; all **33 UI scenarios** blocked by ChromeDriver mismatch. Firefox smoke (`--tags @smoke -D browser=firefox`) passed **5/5 scenarios, 16/16 steps** | **BLOCKED (environment)** |
+
+## Project feature matrix
+
+| Implemented feature | Evidence | Status |
+| --- | --- | --- |
+| Scenario copies are namespaced by project | Playwright plan shows 18 copies; console/report output includes `[chromium]`, `[firefox]`, `[mobile]` | **PASS** |
+| Project tags and feature selection | Setup/API/UI projects select the intended scenarios; the project plan reports 1 + 2 + 5 + 5 + 5 | **PASS** |
+| Project dependencies | UI projects wait for `setup`; setup health ran before dependent UI scenarios | **PASS** |
+| Per-project params | `maxWidth` and locale assertions pass for desktop and mobile projects | **PASS** |
+| Plugin `use` overrides | Playwright browser/device/context settings and Selenium browser settings pass after local plugin builds | **PASS (source/build)** |
+| Playwright device emulation | Pixel 7 mobile project passed its 500px layout assertion and login journey | **PASS** |
+| API-only projects | API project ran without opening a browser; health and product scenarios passed | **PASS** |
+| Matrix projects | `--matrix browser=chromium,firefox` produced and passed 16 scenarios | **PASS** |
+| `--project` filtering and dependency inclusion | Firefox selection included setup; `--no-deps` ran the selected mobile scenarios alone | **PASS** |
+| Profiles with projects | The `smoke` profile selected one login per browser and pulled in shared setup once (3 scenarios, 10 steps). The `ci` profile with Firefox passed 6 scenarios and wrote a JUnit report. | **PASS** |
+| Serial and parallel project scheduling | The Playwright smoke run passed in both modes. Event timestamps show separate projects by default and browser overlap with `projectMode=parallel`. The full serial example passed 18 scenarios with overlap inside projects only. | **PASS** |
+| Groups with projects | The orchestration example passed 18 scenarios in each mode. Checkout members overlapped within each project, payments stayed exclusive to their shared lock, and each report waited for its own groups. | **PASS** |
+| Inline and process pools | Playwright process-pool project run passed; root orchestration inline/process runs passed | **PASS** |
+| Project-scoped serial groups and reused sessions | Checkout/journey serial scenarios passed independently in each project | **PASS** |
+| Project-aware reports | HTML/JUnit reports were generated by the project examples; console output shows project badges | **PASS (generation)** |
+| Project `-D` parameter precedence/warnings | Covered by CLI/plugin unit tests; not duplicated in a live public-site run | **PASS (automated), not live** |
+| Project globs, `--set`, rerun/shard/report merge | Covered by implementation tests; no separate live showcase scenario yet | **PASS (automated), not live** |
+
+## Findings and gaps
+
+### 1. Published plugin artifacts do not yet contain the project-aware implementation
+
+The project examples use local `file:` package links. Before rebuilding `plugins/playwright` and
+`plugins/selenium`, their installed `dist` files did not contain the new `projectOptions()` integration; Selenium project
+selection therefore silently used the default Chrome configuration. Rebuilding each plugin and refreshing the example
+install made the project runs behave correctly.
+
+The published `@bddr/*` `0.1.1` packages used by the showcase examples still expose the older plugin `dist` shape. This
+should be resolved by rebuilding and publishing the project-support release before treating projects as a consumer-ready
+feature.
+
+### 2. Selenium Chrome runs are environment-blocked
+
+The local executable is `ChromeDriver 140.0.7339.80`, while Chrome is `158.0.8127.88`. All affected Selenium Chrome
+scenarios fail at session creation in the direct-launch configuration. Firefox passes. A Grid with a matching ChromeDriver
+passed both Chrome projects, as shown below. The direct-launch Chrome showcase still needs a compatible driver or Grid.
+
+### 3. Remaining design-level items
+
+The project design still explicitly leaves per-project worker counts/retries/timeouts, teardown projects, and project
+separation in Cucumber Messages/living docs for a later change. The broader roadmap also still lists the VS Code
+extension, plugin extension points, HTTP steps, Allure, MCP integration, and Java/Python ports.
+
+## Recommended next verification pass
+
+1. Rebuild and publish all seven packages with the project-aware plugin artifacts, then repeat the project examples from a
+   clean npm install.
+2. Run the full Selenium showcase with a matching ChromeDriver or a Selenium Grid.
+3. Add a CI job that runs `examples/playwright-projects` and the Firefox Selenium smoke path, with Chrome/Selenium Grid
+   coverage in an environment that owns the browser versions.
+
+## Remote browser verification
+
+These checks use the rebuilt local plugins. See [REMOTE-BROWSERS.md](REMOTE-BROWSERS.md) for the configuration.
+
+| Check | Observed result |
+| --- | --- |
+| Selenium capability passthrough | The real JavaScript client sent `browserName`, browser version, platform, `webSocketUrl` and nested vendor options to a loopback WebDriver endpoint without bddr browser arguments. Navigation and the session `DELETE` were observed. |
+| Selenium Grid 4.39.0 | A local standalone Grid started real Firefox and Chrome sessions using project-level passthrough settings. Both page-title checks passed and Grid released both sessions. Chrome used a matching ChromeDriver 158 provisioned for the test. |
+| Selenium projects through Grid | In `examples/selenium-projects`, `npx bddr run --project chrome --project chrome-narrow -D server=http://127.0.0.1:<port>` passed **13/13 scenarios, 33/33 steps**, including setup, shared journeys, additional sessions and the narrow layout assertion. |
+| Playwright WebSocket and CDP | Two projects connected to a Playwright browser server and a separate Chromium instance exposing CDP. Both rendered the test page. Plugin tests also assert forwarding of connection headers, timeout and the unmodified provider URL. |
+| Playwright through Selenium Grid | A Chromium launch project using `channel: 'chrome'` and `SELENIUM_REMOTE_URL` rendered the test page on Chrome 158. Grid released the session after a short delay. |
+| Cloud provider docs examples | Parsed the BrowserStack and LambdaTest configs with dummy credentials and verified the generated provider URLs and capability JSON. The shared SauceDemo scenario passed for both configs through a local Playwright WebSocket server. |
+| Public cloud accounts | Unverified. Provider credentials and a subscribed endpoint are needed to check their device inventory, artifacts and dashboard behavior. |
+
+Regression checks passed with `npm run verify` at the repository root (487 tests), `npm --prefix plugins/playwright run verify`
+(18 tests) and `npm --prefix plugins/selenium run verify` (14 tests).
+

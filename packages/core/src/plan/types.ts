@@ -19,6 +19,7 @@ import type { ScenarioInstance } from '../model.js';
  *   groups: { checkout: { mode: 'parallel', workers: 4, dependsOn: ['setup'], match: '@checkout' } }
  */
 export type GroupMode = 'parallel' | 'serial' | 'exclusive';
+export type ProjectMode = 'serial' | 'parallel';
 
 export interface GroupConfig {
   /** parallel (default): members run concurrently up to `workers`; serial: one at a time; exclusive: alone in the run. */
@@ -76,6 +77,8 @@ export interface PlanProject {
 export interface PlanOptions {
   /** Run every selected scenario once per project. Unset or empty: no projects (ids unchanged). */
   projects?: readonly ProjectSpec[];
+  /** Run one project at a time (default), or let ready scenarios from different projects share worker slots. */
+  projectMode?: ProjectMode;
   groups?: Record<string, GroupConfig>;
   /** Max scenarios running at once in the whole run. Default 1 (serial). */
   workers?: number;
@@ -165,4 +168,7 @@ export interface Plan {
   errors: PlanError[];
   /** Projects with scenarios in this plan, in config order. Unset when the run has no projects. */
   projects?: PlanProject[];
+  projectMode?: ProjectMode;
+  /** For serial project runs, the batch order with prerequisites before dependents. */
+  projectOrder?: string[];
 }
