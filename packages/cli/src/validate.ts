@@ -1,6 +1,7 @@
 import { buildPlan, compileTagExpression, parseDuration, type Plan, type ScenarioInstance } from '@bddr/core';
 import type { HookDefinition, StepDefinition, SupportRegistry } from '@bddr/runtime';
 import { loadSupportCode, prepareRun, type RunRequest } from './run.js';
+import { hasIterationPlaceholder, substituteIteration } from '@bddr/runtime';
 
 export type ValidationSeverity = 'error' | 'warning';
 
@@ -85,7 +86,11 @@ export async function validateProject(req: RunRequest = {}): Promise<ValidationR
   for (const s of prepared.all) {
     const tags = s.tags.map((t) => t.name);
     for (const step of s.steps) {
-      const match = registry.analyzeMatch(step.text, tags);
+      let match = registry.analyzeMatch(step.text, tags);
+      if (match.kind === 'undefined' && hasIterationPlaceholder(step.text)) {
+        const probe = registry.analyzeMatch(substituteIteration(step.text, 1, 1), tags);
+        if (probe.kind !== 'undefined') match = probe;
+      }
       if (match.kind === 'match') {
         used.add(match.definition.id);
       } else if (match.kind === 'undefined') {

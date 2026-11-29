@@ -31,6 +31,10 @@ function fakeSelenium() {
       const id = ++drivers;
       const args = Object.values(this.caps).flatMap((v) => ((v as { args?: string[] }).args ?? []));
       calls.push(`start ${id} ${this.browser}${args.length ? ` args=${args.join(',')}` : ''}${this.server ? ` server=${this.server}` : ''}`);
+      for (const [key, value] of Object.entries(this.caps)) {
+        const prefs = (value as { prefs?: Record<string, unknown> }).prefs;
+        if (prefs) calls.push(`prefs ${id} ${key} ${JSON.stringify(prefs)}`);
+      }
       const driver = {
         id,
         url: '',
@@ -127,13 +131,39 @@ describe('@bddr/selenium', () => {
   it('a headless driver per scenario, quit after each', async () => {
     const { calls, result } = await run({ baseURL: 'https://shop.test' }, TWO);
     assert.equal(result.success, true);
-    assert.deepEqual(calls, [
-      'start 1 chrome args=--headless=new',
-      'get 1 https://shop.test/a',
-      'quit 1',
-      'start 2 chrome args=--headless=new',
-      'get 2 https://shop.test/b',
-      'quit 2',
+    assert.deepEqual(
+      calls.filter((c) => !c.startsWith('prefs')),
+      ['start 1 chrome args=--headless=new', 'get 1 https://shop.test/a', 'quit 1', 'start 2 chrome args=--headless=new', 'get 2 https://shop.test/b', 'quit 2'],
+    );
+  });
+
+  it('Chrome and Edge get no password manager or leak dialog by default; own prefs win; Firefox gets none', async () => {
+    const DEFAULT_PREFS = {
+      credentials_enable_service: false,
+      'profile.password_manager_enabled': false,
+      'profile.password_manager_leak_detection': false,
+    };
+    const chrome = await run({ browser: 'chrome' }, 'Feature: F\n  Scenario: a\n    Given I open "/a"\n');
+    assert.deepEqual(
+      chrome.calls.filter((c) => c.startsWith('prefs')),
+      [`prefs 1 goog:chromeOptions ${JSON.stringify(DEFAULT_PREFS)}`],
+    );
+
+    const edge = await run({ browser: 'edge' }, 'Feature: F\n  Scenario: a\n    Given I open "/a"\n');
+    assert.deepEqual(
+      edge.calls.filter((c) => c.startsWith('prefs')),
+      [`prefs 1 ms:edgeOptions ${JSON.stringify(DEFAULT_PREFS)}`],
+    );
+
+    const firefox = await run({ browser: 'firefox' }, 'Feature: F\n  Scenario: a\n    Given I open "/a"\n');
+    assert.deepEqual(firefox.calls.filter((c) => c.startsWith('prefs')), []);
+
+    const overridden = await run(
+      { browser: 'chrome', capabilities: { 'goog:chromeOptions': { prefs: { credentials_enable_service: true } } } },
+      'Feature: F\n  Scenario: a\n    Given I open "/a"\n',
+    );
+    assert.deepEqual(overridden.calls.filter((c) => c.startsWith('prefs')), [
+      `prefs 1 goog:chromeOptions ${JSON.stringify({ ...DEFAULT_PREFS, credentials_enable_service: true })}`,
     ]);
   });
 

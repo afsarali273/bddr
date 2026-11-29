@@ -572,3 +572,17 @@ Test Explorer, named configurations and the language server landed. The macOS ho
 ### 2026-11-29: trace dependencies in the HTML report
 
 Execution → Dependencies now shows prerequisites, dependents, edge origins and group member results. Browser checks covered the checkout → reports soft dependency, reverse traversal, and opening the login result on mobile. Earlier event files can omit edge origins and group failure policies.
+
+### 2026-11-29: sandbox live-testing round, 4 fixes
+
+Ran every feature area one by one in a separate cloud sandbox with real Chrome/Playwright, live network, and no mocks
+(73 checks, 120 CLI runs, 647 scenarios, 1,570 steps — all passed). Found and fixed 4 real issues, folded into
+[FEATURE-VERIFICATION.md](FEATURE-VERIFICATION.md#sandbox-live-testing-round-cloud-sandbox-with-real-chromeplaywright-2026-11-29):
+`{{i}}`/`{{n}}` outside quotes now matches typed step parameters (`hasIterationPlaceholder`/`substituteIteration` in the
+executor and `validate`); the console reporter no longer prints `PASSED` when a run has spec parse errors; the
+Selenium showcase's keypress and cart-fill scenarios were intermittently flaky (form-submitting Enter key, and Chrome's
+password-manager dialog stealing a click after login); the latter is now fixed at the plugin level — `@bddr/selenium`
+defaults Chrome/Edge `prefs` to disable the password manager and leak-detection dialog (your own prefs still win).
+`npm run verify`: 501/501. Playwright 18/18, Selenium 15/15 (new prefs-default test), axios 10/10. Two gaps were left
+open as owner decisions rather than fixed: `bddr validate` doesn't respect a run's tag filter, and an empty shard
+writes no events file (pre-existing, documented).

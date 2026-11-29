@@ -14,6 +14,17 @@ export default defineConfig({
       windowSize: { width: 1440, height: 900 },
       pageLoadTimeoutMs: 30_000,
       waitTimeoutMs: 10_000,
+      // The installed @bddr/selenium (npm 0.1.1) predates the plugin's own default prefs, so set them here:
+      // without them Chrome's "password found in a data breach" dialog can steal the click right after login.
+      capabilities: {
+        'goog:chromeOptions': {
+          prefs: {
+            credentials_enable_service: false,
+            'profile.password_manager_enabled': false,
+            'profile.password_manager_leak_detection': false,
+          },
+        },
+      },
     }),
   ],
   workers: 3,

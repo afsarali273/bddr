@@ -1060,7 +1060,15 @@ export class Executor implements WorkerExecutor {
     this.currentIds(ctx).stepId = step.id;
     bus.emit({ type: 'stepStarted', scenarioId: scenario.id, stepId: step.id, keyword: step.keyword, text: step.text, line: step.line });
 
-    const match = await registry.match(step.text, tagNames).catch((e: unknown) => ({ kind: 'error' as const, error: e }));
+    let match = await registry.match(step.text, tagNames).catch((e: unknown) => ({ kind: 'error' as const, error: e }));
+    if (match.kind === 'undefined' && hasIterationPlaceholder(step.text)) {
+      // A bare @repeat/@concurrency template like `task number {{i}}` never matches a step
+      // definition literally; check against the first-repetition substitution instead.
+      const probe = await registry
+        .match(substituteIteration(step.text, 1, 1), tagNames)
+        .catch((e: unknown) => ({ kind: 'error' as const, error: e }));
+      if (probe.kind !== 'undefined') match = probe;
+    }
     const finish = (
       status: Status,
       extra: {
@@ -1630,6 +1638,11 @@ function scenarioTimeout(s: ScenarioInstance): number | undefined {
 /** `{{i}}` / `{{iteration}}` = 1-based repetition or attempt number; `{{n}}` / `{{total}}` = how many. */
 export function substituteIteration(text: string, i: number, n: number): string {
   return text.replace(/\{\{\s*(i|iteration|n|total)\s*\}\}/g, (_, k: string) => String(k === 'i' || k === 'iteration' ? i : n));
+}
+
+/** True if `text` contains an unsubstituted `{{i}}`/`{{iteration}}`/`{{n}}`/`{{total}}` placeholder. */
+export function hasIterationPlaceholder(text: string): boolean {
+  return /\{\{\s*(i|iteration|n|total)\s*\}\}/.test(text);
 }
 
 function normaliseRetry(r: StepRetryOption | undefined): { attempts?: number; delayMs?: number; backoff?: number } {

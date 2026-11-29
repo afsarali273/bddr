@@ -47,6 +47,33 @@ describe('console reporter', () => {
     await runWith(consoleReporter({ colors: false, style: 'progress', write: (t: string) => void (out += t) }));
     expect(out.startsWith('.✘?')).toBe(true);
   });
+
+  it('prints an ERROR summary (not PASSED) when the run has parse errors, even if nothing failed to execute', () => {
+    let out = '';
+    const rep = consoleReporter({ colors: false, write: (t: string) => void (out += t) });
+    const ts = Date.now();
+    rep.onEvent({
+      type: 'specParsed',
+      ts,
+      uri: 'bad.feature',
+      scenarioCount: 0,
+      errors: [{ uri: 'bad.feature', line: 3, message: 'unexpected token' }],
+    });
+    rep.onEvent({
+      type: 'runFinished',
+      ts,
+      success: true,
+      summary: {
+        scenarios: { passed: 0, failed: 0, skipped: 0, pending: 0, undefined: 0, ambiguous: 0, total: 0 },
+        steps: { passed: 0, failed: 0, skipped: 0, pending: 0, undefined: 0, ambiguous: 0, total: 0 },
+        durationMs: 0,
+      },
+    });
+    expect(out).toContain('Parse errors:');
+    expect(out).toContain('bad.feature:3 unexpected token');
+    expect(out).toContain('ERROR: 1 spec problem(s), see "Parse errors" above');
+    expect(out).not.toContain('PASSED');
+  });
 });
 
 describe('junit reporter: run-level hook failures', () => {

@@ -33,15 +33,23 @@ export class AuthSteps {
 }
 
 // ---- Forms
-const checkboxes = (driver: WebDriver, By: typeof import('selenium-webdriver').By) => driver.findElements(By.css('input[type="checkbox"]'));
+const checkboxes = async (
+  driver: WebDriver,
+  By: typeof import('selenium-webdriver').By,
+  wait: (cond: () => Promise<boolean>, timeoutMs?: number, message?: string) => Promise<void>,
+) => {
+  // The page sometimes hasn't rendered the checkboxes yet right after navigation.
+  await wait(async () => (await driver.findElements(By.css('input[type="checkbox"]'))).length >= 2, 10000, 'the checkboxes never appeared');
+  return driver.findElements(By.css('input[type="checkbox"]'));
+};
 
-Then('checkbox {int} is {word}', async ({ driver, selenium: { By } }, number: number, state: string) => {
-  const box = (await checkboxes(driver, By))[number - 1]!;
+Then('checkbox {int} is {word}', async ({ driver, wait, selenium: { By } }, number: number, state: string) => {
+  const box = (await checkboxes(driver, By, wait))[number - 1]!;
   assert.equal(await box.isSelected(), state === 'checked');
 });
 
-When('I set checkbox {int} to {word}', async ({ driver, selenium: { By } }, number: number, state: string) => {
-  const box = (await checkboxes(driver, By))[number - 1]!;
+When('I set checkbox {int} to {word}', async ({ driver, wait, selenium: { By } }, number: number, state: string) => {
+  const box = (await checkboxes(driver, By, wait))[number - 1]!;
   if ((await box.isSelected()) !== (state === 'checked')) await box.click();
 });
 
@@ -65,11 +73,22 @@ Then('the number input value is {string}', async ({ driver, selenium: { By } }, 
 When('I press keyboard key {string}', async ({ driver, selenium: { By, Key } }, name: string) => {
   const key = (Key as unknown as Record<string, string>)[name.toUpperCase()];
   assert.ok(key, `unknown key ${name}`);
-  await driver.findElement(By.id('target')).sendKeys(key);
+  // Sending the key straight to the single <input> submits its enclosing <form> on Enter, reloading the
+  // page. Focus the heading instead and send the key to the document via the Actions API.
+  await driver.findElement(By.css('h3')).click();
+  await driver.actions().sendKeys(key).perform();
 });
 
-Then('the key result contains {string}', async ({ driver, wait, selenium: { By } }, expected: string) => {
-  await wait(async () => (await driver.findElement(By.id('result')).getText()).includes(expected), 5000, `result never contained ${expected}`);
+Then('the key result contains {string}', async ({ driver, wait, selenium }, expected: string) => {
+  const { By, error } = selenium;
+  await wait(async () => {
+    try {
+      return (await driver.findElement(By.id('result')).getText()).includes(expected);
+    } catch (e) {
+      if (e instanceof error.StaleElementReferenceError) return false;
+      throw e;
+    }
+  }, 5000, `result never contained ${expected}`);
 });
 
 // ---- Dynamic content

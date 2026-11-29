@@ -28,7 +28,7 @@ replaceable adapters. TypeScript first, with Java and Python ports planned (same
 | 8 Python port | pytest-style runner over the same config, events and conformance suite | ⬜ Not started (planned) |
 | Parked | Code-linked Markdown specs; callable scenarios | ⏸ Owner decision: later |
 
-**Health:** `npm run verify` is green: 496 tests (unit, conformance, CLI end to end), plus the offline example projects. Plugin suites: Playwright 18, Selenium 13, axios 10.
+**Health:** `npm run verify` is green: 501 tests (unit, conformance, CLI end to end), plus the offline example projects. Plugin suites: Playwright 18, Selenium 15, axios 10.
 The live `examples/playwright-showcase` project is independently green: **139 scenarios / 569 steps** across 16 feature
 files against The Internet, SauceDemo, TodoMVC, JSONPlaceholder, DummyJSON, Playwright documentation and HTTPBin (not
 part of root verify because it requires network access). The complete live/project audit is in

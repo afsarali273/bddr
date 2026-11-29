@@ -33,6 +33,26 @@ describe('@repeat', () => {
     expect(of('stepAttemptFinished').map((a) => a.text)).toEqual(['I create user "user-1"', 'I create user "user-2"', 'I create user "user-3"']);
   });
 
+  it('matches a typed parameter definition even with a bare {{i}}/{{n}} placeholder outside quotes', async () => {
+    const r = new SupportRegistry();
+    const seen: number[] = [];
+    r.defineStep('a {int} ms task number {int} of {int}', (_ctx: StepContext, ms: number, i: number, n: number) => {
+      seen.push(i);
+      void ms;
+      void n;
+    });
+    const { status } = await run(r, '    Given a 10 ms task number {{i}} of {{n}} @repeat:3\n');
+    expect(status).toBe('passed');
+    expect(seen).toEqual([1, 2, 3]);
+  });
+
+  it('still reports undefined when no definition matches, even with an {{i}} placeholder present', async () => {
+    const r = new SupportRegistry();
+    const { status, of } = await run(r, '    Given nothing matches this {{i}} @repeat:2\n');
+    expect(status).toBe('undefined');
+    expect(of('stepFinished')[0]).toMatchObject({ status: 'undefined' });
+  });
+
   it('stops at the first failing repetition', async () => {
     const r = new SupportRegistry();
     const seen: number[] = [];

@@ -104,6 +104,16 @@ const VENDOR: Record<Exclude<BrowserName, 'safari'>, { key: string; headless: st
 };
 
 /**
+ * Chrome and Edge: no password manager or "password found in a data breach" dialog. After a login form is
+ * submitted that dialog can take the next click away from the page. Your own `capabilities.*.prefs` win.
+ */
+const CHROMIUM_PREFS = {
+  credentials_enable_service: false,
+  'profile.password_manager_enabled': false,
+  'profile.password_manager_leak_detection': false,
+};
+
+/**
  * Load `selenium-webdriver` from the PROJECT (the working directory), not from wherever this plugin is installed.
  * Selenium checks `until.*` conditions with `instanceof`, so the driver and your own `import { until } from
  * 'selenium-webdriver'` must come from the same copy; with a linked or duplicated install they would not.
@@ -150,10 +160,11 @@ export function createSeleniumPlugin(load: () => Promise<SeleniumModule> = loadP
           const headless = extra.headless ?? (headed !== undefined ? !headed : (o.headless ?? true));
           if (name !== 'safari') {
             const vendor = VENDOR[name];
-            const own = (capabilities[vendor.key] ?? {}) as { args?: string[] };
+            const own = (capabilities[vendor.key] ?? {}) as { args?: string[]; prefs?: Record<string, unknown> };
             capabilities[vendor.key] = {
               ...own,
               args: [...(own.args ?? []), ...(o.args ?? []), ...(extra.args ?? []), ...(headless ? [vendor.headless] : [])],
+              ...((name === 'chrome' || name === 'edge') ? { prefs: { ...CHROMIUM_PREFS, ...own.prefs } } : {}),
             };
           }
           // withCapabilities() replaces the builder's capabilities, so it goes before forBrowser().

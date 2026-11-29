@@ -1,6 +1,6 @@
 # Feature verification report
 
-_Audit date: 2026-11-28_
+_Audit date: 2026-11-28, extended 2026-11-29_
 
 This report records live verification of the framework features and the examples under `examples/`. It is intentionally
 separate from the design documents: a feature is marked **PASS** only when a command was executed and its result was
@@ -104,3 +104,34 @@ These checks use the rebuilt local plugins. See [REMOTE-BROWSERS.md](REMOTE-BROW
 Regression checks passed with `npm run verify` at the repository root (487 tests), `npm --prefix plugins/playwright run verify`
 (18 tests) and `npm --prefix plugins/selenium run verify` (14 tests).
 
+
+## Sandbox live-testing round (cloud sandbox with real Chrome/Playwright, 2026-11-29)
+
+A separate cloud sandbox (real Chrome 153 + chromedriver, downloaded Playwright Chromium/Firefox, live network) was used
+to run every documented feature area one by one against real, non-mocked scenarios: Gherkin/Markdown spec language,
+hooks/fixtures/context, all 5 data formats, orchestration (parallel/serial/locks/@exclusive/dependsOn/@priority, verified
+by measuring actual concurrency from event timestamps, not just status), dependencies, resilience (retry/flaky/
+quarantine/time-budgets/Ctrl+C), reporting, CLI (profiles/validate/sharding/debugger/watch), projects, and the live
+plugin/showcase examples. 73 checks, 120 real CLI runs, 647 scenarios, 1,570 steps, all passed.
+
+That pass found 4 real issues, now fixed in this repo:
+
+| Finding | Root cause | Fix |
+| --- | --- | --- |
+| `{{i}}`/`{{n}}` outside quotes reported as an undefined step (e.g. `a {int} ms task number {{i}}` against a step defined as `a {int} ms task number {int}` with `@repeat`) | Only the raw, unsubstituted template text was checked against step definitions | `executor.ts`/`validate.ts` now fall back to matching the first-repetition substitution (`hasIterationPlaceholder`, `substituteIteration`) when the literal template doesn't match |
+| Console reporter printed `PASSED` on a run with spec parse errors (exit code was already 2) | The final line used only `e.success`, which parse errors don't affect | Prints `ERROR: n spec problem(s), see "Parse errors" above` instead, whenever `parseErrors.length > 0` |
+| Selenium showcase: "Key presses are reported" intermittently failed (stale element / page reload) | Sending the key straight to the page's single `<input>` submits its enclosing `<form>` on Enter, reloading the page | Focus the `<h3>` heading and send the key via the Actions API instead of the input directly |
+| Selenium showcase: "Fill the cart" intermittently failed to register the add-to-cart click (reproduced 4/4 times with Chrome's default prefs, 0/4 with them disabled) | Chrome's "password found in a data breach" dialog appears after the SauceDemo login and can intercept the next click | Fixed at the plugin level: `@bddr/selenium` now defaults `prefs` disabling the password manager/leak-detection dialog for Chrome and Edge (your own `capabilities.*.prefs` still win); the showcase's own config (pinned to published `0.1.1`) sets the same prefs directly. `addProduct()`/`sortBy()`/`names()` were also made stale-safe as a second layer of robustness. |
+
+Regression after the fixes: `npm run verify` 501/501 tests (37 files), Playwright plugin 18/18, Selenium plugin 15/15
+(includes a new test asserting the prefs default and that user-supplied prefs win), axios 10/10.
+
+Two findings were deliberately left open rather than fixed, since each needs an owner decision rather than a
+one-line correction:
+
+- **`bddr validate` validates scenarios a run's own `tags` filter would exclude** (e.g. `examples/basic`'s `@wip`
+  scenario with an undefined step fails `validate` even though `bddr run` never executes it). Whether `validate`
+  should respect the configured tag filter is a design call, not a bug fix.
+- **A shard that receives zero scenarios writes no NDJSON events file**, so merging multiple shards' event files with
+  `bddr report` must tolerate a missing file for an empty shard. This is pre-existing, documented behavior (see the
+  website's Sharding page), not a regression.

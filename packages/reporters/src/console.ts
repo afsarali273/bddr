@@ -179,7 +179,11 @@ export function consoleReporter(raw: ReporterOptions = {}): Reporter {
             `\n${formatCounts('scenario', scenarios, c)}${extras.length ? ` · ${extras.join(', ')}` : ''}\n${formatCounts('step', st, c)}\n${dim(`${(durationMs / 1000).toFixed(2)}s`)}\n`,
           );
           if (e.error) write(`${c('failed', `Run error: ${e.error.message}`)}\n`);
-          write(e.success ? c('passed', '\nPASSED\n') : c('failed', '\nFAILED\n'));
+          if (parseErrors.length) {
+            write(c('failed', `\nERROR: ${parseErrors.length} spec problem(s), see "Parse errors" above\n`));
+          } else {
+            write(e.success ? c('passed', '\nPASSED\n') : c('failed', '\nFAILED\n'));
+          }
           break;
         }
         default:
