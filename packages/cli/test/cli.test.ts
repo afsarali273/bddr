@@ -74,7 +74,9 @@ describe.skipIf(!built)('bddr CLI (built)', () => {
     const bad = bddr('validate');
     expect(bad.code).toBe(1);
     expect(bad.out).toContain('ERROR [undefined-step] features/mixed.feature:11 Undefined step: Given something nobody wrote');
-    expect(bad.out).toMatch(/Validated 4 scenario\(s\), 4 step\(s\), \d+ definition\(s\): 2 error\(s\)/);
+    // The @wip scenario is excluded by the config's `tags`: its undefined step is only a warning.
+    expect(bad.out).toContain('WARN  [undefined-step] features/mixed.feature:15 Undefined step: Given something nobody wrote (scenario is excluded from the run by its filters)');
+    expect(bad.out).toMatch(/Validated 4 scenario\(s\), 4 step\(s\), \d+ definition\(s\): 1 error\(s\)/);
 
     const clean = bddrIn(orchestration, 'validate', '--fail-on-warnings');
     expect(clean.code, clean.out + clean.err).toBe(0);
@@ -388,6 +390,23 @@ describe.skipIf(!built)('applySetOverrides', () => {
     const bad = spawnSync(process.execPath, [bin, '--shard', '5/2'], { cwd: orchestration, encoding: 'utf8' });
     expect(bad.status).toBe(2);
     expect(bad.stderr).toContain('--shard expects');
+  });
+
+  it('an empty shard exits 0 and still writes a valid, empty ndjson events file that merges with the others', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'bddr-shard-'));
+    const files = [1, 2].map((i) => join(dir, `shard-${i}.ndjson`));
+    // The basic example has 9 scenarios, so shard 9/9 of a larger split can be empty: use an absurdly large split.
+    const run = (i: number, n: number, file: string) =>
+      spawnSync(process.execPath, [bin, '--shard', `${i}/${n}`, '-f', `ndjson:${file}`, '-f', 'progress'], { cwd: join(orchestration, '..', 'basic'), encoding: 'utf8' });
+    const empty = run(99, 100, files[0]!);
+    expect(empty.status).toBe(0);
+    expect(empty.stdout).toContain('Nothing to run in shard 99/100');
+    const events = readFileSync(files[0]!, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { type: string; success?: boolean });
+    expect(events.map((e) => e.type)).toEqual(['runStarted', 'runFinished']);
+    expect(events[1]!.success).toBe(true);
+    expect(run(1, 100, files[1]!).status).toBe(0);
+    const merged = spawnSync(process.execPath, [bin, 'report', ...files], { cwd: dir, encoding: 'utf8' });
+    expect(merged.status, merged.stdout + merged.stderr).toBe(0);
   });
 
   it('-f messages writes a valid Cucumber Messages stream (basic example: pickles, test cases, results)', async () => {

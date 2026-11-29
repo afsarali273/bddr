@@ -625,3 +625,9 @@ alongside the existing `line` (an Example row's own line). The explorer nests ea
 rows one level under a new item positioned at the outline's header, and the feature item itself now gets a range
 too, so all three levels are independently runnable from the gutter. `npm run verify` passed (501 tests) and the
 extension still builds and bundles cleanly.
+
+### 2026-11-29: the two open verification findings, resolved
+
+`bddr validate` now reports a broken step in a scenario that the run's filters exclude (e.g. `@wip`) as a warning, not
+an error, so `examples/basic` validates clean. An empty `--shard` still exits 0 and now writes an empty, valid `ndjson`
+events file, so merging per-shard files with `bddr report` needs no special case. Tests added; Sharding page updated.

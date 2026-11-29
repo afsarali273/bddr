@@ -126,12 +126,11 @@ That pass found 4 real issues, now fixed in this repo:
 Regression after the fixes: `npm run verify` 501/501 tests (37 files), Playwright plugin 18/18, Selenium plugin 15/15
 (includes a new test asserting the prefs default and that user-supplied prefs win), axios 10/10.
 
-Two findings were deliberately left open rather than fixed, since each needs an owner decision rather than a
-one-line correction:
+The two findings first left open as owner decisions have since been resolved (2026-11-29):
 
-- **`bddr validate` validates scenarios a run's own `tags` filter would exclude** (e.g. `examples/basic`'s `@wip`
-  scenario with an undefined step fails `validate` even though `bddr run` never executes it). Whether `validate`
-  should respect the configured tag filter is a design call, not a bug fix.
-- **A shard that receives zero scenarios writes no NDJSON events file**, so merging multiple shards' event files with
-  `bddr report` must tolerate a missing file for an empty shard. This is pre-existing, documented behavior (see the
-  website's Sharding page), not a regression.
+- **`bddr validate` and run filters**: validate still checks every scenario in the configured specs, so work in progress
+  cannot rot, but a scenario that the run's own filters exclude (config/profile `tags`, `--tags`, `--name`, paths) now
+  reports undefined and ambiguous steps as **warnings** (marked "excluded from the run by its filters") instead of
+  errors. `examples/basic`'s `@wip` scenario no longer fails `bddr validate`.
+- **Empty shards**: a shard with nothing to run still exits 0, and now writes a valid, empty events file (`runStarted`
+  and a successful `runFinished`) for each `ndjson` reporter, so `bddr report shard-*.ndjson` needs no special case.

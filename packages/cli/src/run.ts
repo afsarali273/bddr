@@ -5,6 +5,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import { glob } from 'tinyglobby';
 import {
+  BDDR_VERSION,
+  EVENT_SCHEMA_VERSION,
   EventBus,
   HistoryRecorder,
   loadHistory,
@@ -142,6 +144,24 @@ export async function discoverSpecs(rootDir: string, patterns: string[]): Promis
 export async function discoverSupportFiles(rootDir: string, patterns: string[]): Promise<string[]> {
   const files = await glob(patterns, { cwd: rootDir, absolute: true, ignore: ['**/node_modules/**', '**/*.d.ts'] });
   return files.sort();
+}
+
+/**
+ * An empty shard still leaves a valid, empty event file for each `ndjson` reporter, so a CI step that merges one
+ * file per shard (`bddr report a.ndjson b.ndjson ...`) never has to special-case a missing one.
+ */
+async function writeEmptyRunEvents(specs: ReporterSpec[], rootDir: string): Promise<void> {
+  const zero = { passed: 0, failed: 0, skipped: 0, pending: 0, undefined: 0, ambiguous: 0, total: 0 };
+  for (const spec of specs) {
+    if (typeof spec !== 'string' && !Array.isArray(spec)) continue;
+    const name = typeof spec === 'string' ? spec.split(':')[0] : spec[0];
+    if (name !== 'ndjson') continue;
+    const reporter = createReporter(resolveOutputFile(spec, rootDir));
+    const ts = Date.now();
+    await reporter.onEvent({ type: 'runStarted', ts, runId: `empty-shard-${ts}`, schemaVersion: EVENT_SCHEMA_VERSION, framework: { name: 'bddr', version: BDDR_VERSION }, runtime: { name: 'node', version: process.version }, dryRun: false });
+    await reporter.onEvent({ type: 'runFinished', ts, success: true, summary: { scenarios: { ...zero }, steps: { ...zero }, durationMs: 0 } });
+    await reporter.close?.();
+  }
 }
 
 /** The whole `bddr run` pipeline, usable programmatically. */
@@ -457,6 +477,7 @@ export async function runBddr(req: RunRequest = {}): Promise<RunOutcome> {
   const { rootDir, opts, specs, plan, rerunIds } = await prepareRun(req);
   if (req.shard && !plan.nodes.length) {
     process.stdout.write(`Nothing to run in shard ${req.shard}.\n`);
+    await writeEmptyRunEvents([...(opts.reporters ?? []), ...(req.formats ?? [])], rootDir);
     return { success: true, exitCode: 0, scenarios: [] };
   }
   if (rerunIds && !plan.nodes.length) {

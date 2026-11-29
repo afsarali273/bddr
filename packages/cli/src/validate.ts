@@ -83,8 +83,13 @@ export async function validateProject(req: RunRequest = {}): Promise<ValidationR
   }
 
   const used = new Set<string>();
+  // Scenarios the run's own filters (config/profile `tags`, --tags, --name, paths) leave out are still checked,
+  // so work in progress cannot rot, but a broken step there is a warning: it cannot fail a run.
+  const selectedIds = new Set(prepared.selected.map((s) => s.id));
   for (const s of prepared.all) {
     const tags = s.tags.map((t) => t.name);
+    const severity: ValidationSeverity = selectedIds.has(s.id) ? 'error' : 'warning';
+    const skipped = severity === 'warning' ? ' (scenario is excluded from the run by its filters)' : '';
     for (const step of s.steps) {
       let match = registry.analyzeMatch(step.text, tags);
       if (match.kind === 'undefined' && hasIterationPlaceholder(step.text)) {
@@ -94,13 +99,13 @@ export async function validateProject(req: RunRequest = {}): Promise<ValidationR
       if (match.kind === 'match') {
         used.add(match.definition.id);
       } else if (match.kind === 'undefined') {
-        add({ severity: 'error', code: 'undefined-step', message: `Undefined step: ${step.keyword}${step.text}`, uri: s.uri, line: step.line });
+        add({ severity, code: 'undefined-step', message: `Undefined step: ${step.keyword}${step.text}${skipped}`, uri: s.uri, line: step.line });
       } else {
         for (const d of match.candidates) used.add(d.id);
         add({
-          severity: 'error',
+          severity,
           code: 'ambiguous-step',
-          message: `Ambiguous step "${step.text}": ${match.candidates.map(definitionLabel).join(', ')}`,
+          message: `Ambiguous step "${step.text}": ${match.candidates.map(definitionLabel).join(', ')}${skipped}`,
           uri: s.uri,
           line: step.line,
         });
