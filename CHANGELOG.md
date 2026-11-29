@@ -2,6 +2,17 @@
 
 All notable changes to the `@bddr/*` packages. The packages are versioned together.
 
+## Unreleased
+
+### Fixed
+- Sharded runs (`--shard`) no longer write run history. Each shard saved its durations before the next planned, so sequential or
+  racing shards could plan different splits: some scenarios ran twice and others never ran. `bddr report ... --save-history`
+  records the merged run instead.
+
+### Added
+- `bddr report --save-history`; `examples/ci` (sharded run with a merged report and a GitHub Actions workflow); docs pages
+  Running in CI, Troubleshooting, Release notes and Testing bddr itself.
+
 ## 0.2.0 (2026-11-29)
 
 ### Added

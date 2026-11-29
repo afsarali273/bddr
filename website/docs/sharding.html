@@ -60,17 +60,20 @@
         <h2 id="better-balance-with-history">Better balance with history</h2>
         <p>Turn on history and keep the folder between CI runs:</p>
         <figure class="code-block" data-title="bddr.config.ts"><pre><code class="lang-ts">export default defineConfig({
-  history: true, // writes .bddr/history, keeps the last 50 runs
+  history: true, // reads .bddr/history, keeps the last 50 runs
 });</code></pre></figure>
-        <p>Restore and save <code>.bddr/history</code> as a CI cache, so the next run knows how long each scenario takes.</p>
+        <p>With history, bddr weighs each scenario by its average duration. A sharded run only <strong>reads</strong> the history. It never writes it, so every shard of one pipeline plans from the same snapshot and the shards cannot overlap or skip a scenario. The merged report records the run: <code>bddr report reports/events-*.ndjson --save-history</code>. Restore <code>.bddr/history</code> from a CI cache in each shard, and save it again after the merge.</p>
+        <aside class="callout warning"><p class="callout-title">Why shards do not write history</p><p>If shard 1 saved its durations before shard 2 planned, the two would split the suite differently, and some scenarios would run twice while others never ran. Sharded runs are therefore history-read-only.</p></aside>
 
         <h2 id="merge-the-results">Merge the results</h2>
-        <figure class="code-block"><pre><code class="lang-bash">$ npx bddr report reports/events-*.ndjson -f html:reports/report.html -f junit:reports/junit.xml</code></pre></figure>
+        <figure class="code-block"><pre><code class="lang-bash">$ npx bddr report reports/events-*.ndjson -f html:reports/report.html -f junit:reports/junit.xml --save-history</code></pre></figure>
         <p>The merged report looks like one run.</p>
 
         <h2 id="example-github-actions">Example: GitHub Actions</h2>
-        <figure class="code-block" data-title=".github/workflows/e2e.yml"><pre><code class="lang-yaml">name: e2e
-on: [push]
+        <p>The repository has a runnable version in <code>examples/ci</code>: <code>npm run example:ci</code> runs three shards and merges them, and <code>examples/ci/github-actions/e2e.yml</code> is the same flow as a job matrix.</p>
+        <figure class="code-block" data-title="examples/ci/github-actions/e2e.yml"><pre><code class="lang-yaml"># Copy to .github/workflows/e2e.yml. Four shards in parallel, one merged report, history cached between runs.
+name: e2e
+on: [push, pull_request]
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -81,14 +84,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - uses: actions/cache@v4
+        with: { node-version: 22, cache: npm }
+      # Shards only READ the history. A sharded run never writes it, so every shard plans from the same snapshot
+      # and the shards cannot overlap or skip scenarios.
+      - uses: actions/cache/restore@v4
         with:
           path: .bddr/history
-          key: bddr-history-${{ github.run_id }}
+          key: bddr-history-none
           restore-keys: bddr-history-
       - run: npm ci
-      - run: npx bddr run --shard ${{ matrix.shard }}/4 --pool process --workers 2 -f ndjson:reports/events-${{ matrix.shard }}.ndjson
+      # Exit code 0 pass, 1 test failure, 2 usage or configuration error. A failed shard fails its job, the report job still runs.
+      - run: npx bddr run --shard ${{ matrix.shard }}/4 --pool process -f ndjson:reports/events-${{ matrix.shard }}.ndjson
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -101,14 +107,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
+        with: { node-version: 22, cache: npm }
+      - uses: actions/cache/restore@v4
+        with:
+          path: .bddr/history
+          key: bddr-history-none
+          restore-keys: bddr-history-
       - run: npm ci
       - uses: actions/download-artifact@v4
         with: { pattern: events-*, path: reports, merge-multiple: true }
-      - run: npx bddr report reports/events-*.ndjson -f html:reports/report.html
+      # --save-history records the merged run, so the next pipeline balances its shards by real durations.
+      - run: npx bddr report reports/events-*.ndjson -f html:reports/report.html -f junit:reports/junit.xml --save-history
+      - uses: actions/cache/save@v4
+        with:
+          path: .bddr/history
+          key: bddr-history-${{ github.run_id }}
       - uses: actions/upload-artifact@v4
-        with: { name: report, path: reports/report.html }</code></pre></figure>
-        <aside class="callout note"><p class="callout-title">Note</p><p>This workflow has not been run against a real repository yet.</p></aside>
+        with: { name: report, path: reports }</code></pre></figure>
+        <aside class="callout note"><p class="callout-title">Note</p><p>The local example is tested. The workflow file has not been run against a real repository yet.</p></aside>
 
         <nav class="pager" aria-label="Previous and next page"></nav>
       </article>

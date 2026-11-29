@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Running in CI | bddr</title>
+  <meta name="description" content="Exit codes, reports, retries, interrupts and containers: what to configure so bddr behaves in a pipeline.">
+  <link rel="icon" href="../assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/css/theme.css">
+  <script>(function(){var t=null;try{t=localStorage.getItem('bddr-theme')}catch(e){}document.documentElement.setAttribute('data-theme',t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))})()</script>
+</head>
+<body data-root="../">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <button class="icon-button menu-button" type="button" aria-label="Show navigation" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+    <a class="brand" href="../index.html" aria-label="bddr home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="6" width="14" height="5" rx="1.5" fill="var(--accent)"/><rect x="9" y="13.5" width="20" height="5" rx="1.5" fill="currentColor" opacity=".85"/><rect x="5" y="21" width="11" height="5" rx="1.5" fill="currentColor" opacity=".4"/><rect x="18" y="21" width="9" height="5" rx="1.5" fill="var(--accent)"/></svg>
+      <span>bddr</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="getting-started.html">Docs</a>
+      <a href="getting-started.html#plugins">Plugins</a>
+      <a href="https://github.com/afsarali273/bddr">GitHub</a>
+    </nav>
+    <div class="header-tools">
+      <button class="icon-button theme-toggle" type="button" aria-label="Use dark theme">
+        <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="docs-layout">
+    <nav class="sidebar" aria-label="Documentation"></nav>
+
+    <main class="doc" id="main">
+      <article class="doc-content">
+        <p class="breadcrumb"><a href="../index.html">bddr</a> / Running</p>
+        <h1>Running in CI</h1>
+        <p class="lede">A pipeline needs three things from a test run: an exit code it can trust, results its UI can show, and a way to tell a flaky test from a broken one. This page lists the settings for each.</p>
+
+<h2 id="exit-codes">Exit codes</h2>
+        <div class="table-wrap"><table>
+        <thead><tr><th>Code</th><th>Meaning</th></tr></thead>
+        <tbody>
+        <tr><td><code>0</code></td><td>Every selected scenario passed (quarantined failures do not count).</td></tr>
+        <tr><td><code>1</code></td><td>At least one scenario failed, or a flaky pass with <code>failOnFlaky</code> on.</td></tr>
+        <tr><td><code>2</code></td><td>Usage or configuration error: a bad option value, an unknown reporter, a missing data file, a spec that does not parse. No stack trace is printed.</td></tr>
+        <tr><td><code>130</code> / <code>143</code></td><td>The run was interrupted by Ctrl+C (SIGINT) or SIGTERM. Scenarios that had not started are reported as skipped, and the events file still ends with <code>runFinished</code>.</td></tr>
+        </tbody></table></div>
+        <p>CI systems send SIGTERM when a job is cancelled or times out, so a cancelled job still leaves a readable report.</p>
+
+        <h2 id="results-the-ci-can-show">Results the CI can show</h2>
+        <figure class="code-block" data-title="bddr.config.ts"><pre><code class="lang-ts">export default defineConfig({
+  reporters: [
+    'progress',                                          // short log lines
+    ['junit', { outputFile: 'reports/junit.xml' }],      // the CI's test tab
+    ['html',  { outputFile: 'reports/report.html' }],    // upload as an artifact
+    ['ndjson', { outputFile: 'reports/events.ndjson' }], // raw events: merge shards, rerun failures
+  ],
+});</code></pre></figure>
+        <p>Upload <code>reports/</code> with <code>if: always()</code>, so a failed run still publishes its report.</p>
+
+        <h2 id="tell-flaky-from-broken">Tell flaky from broken</h2>
+        <figure class="code-block" data-title="bddr.config.ts"><pre><code class="lang-ts">export default defineConfig({
+  retry: { scenario: 1, failOnFlaky: false },
+});</code></pre></figure>
+        <p>A scenario that fails and then passes on retry is reported as <strong>flaky</strong>, counted in the summary and shown in the HTML report. Set <code>failOnFlaky: true</code> when you want flaky passes to fail the build. Tag a known-broken scenario <code>@quarantine</code>: it still runs and is reported, but it does not fail the run. Details are on <a href="retries.html">Retries and flaky tests</a>.</p>
+
+        <h2 id="rerun-only-what-failed">Rerun only what failed</h2>
+        <figure class="code-block"><pre><code class="lang-bash">$ npx bddr run -f ndjson:reports/events.ndjson
+$ npx bddr run --rerun-failed reports/events.ndjson -f ndjson:reports/rerun.ndjson
+$ npx bddr report reports/events.ndjson reports/rerun.ndjson -f html:reports/report.html</code></pre></figure>
+        <p><code>--rerun-failed</code> selects failed, skipped and quarantined-failed scenarios, plus what they depend on. A scenario that passed only in the rerun shows as flaky in the merged report.</p>
+
+        <h2 id="split-across-machines">Split across machines</h2>
+        <p>Use <code>--shard i/n</code> and merge the event files. The full workflow, with a runnable example, is on <a href="sharding.html">Sharding in CI</a>.</p>
+
+        <h2 id="containers-and-root">Containers and root</h2>
+        <ul>
+          <li>Chrome refuses to start as root in most containers. Pass <code>--no-sandbox</code> through the plugin's <code>args</code>, for example <code>selenium({ args: ['--no-sandbox', '--disable-dev-shm-usage'] })</code>, or run as a non-root user.</li>
+          <li>Install the browsers in the image (<code>npx playwright install --with-deps chromium</code>) and cache them between runs.</li>
+          <li>Cache <code>.bddr/history</code> as well, so shards balance by real durations.</li>
+        </ul>
+
+        <h2 id="before-you-rely-on-it">Before you rely on it</h2>
+        <ul>
+          <li><code>bddr validate --fail-on-warnings</code> as a first CI step catches undefined steps and plan errors in a second.</li>
+          <li>Pin the bddr packages to one version (<code>^0.2.0</code> allows 0.2.x only) and commit the lockfile.</li>
+        </ul>
+
+        <nav class="pager" aria-label="Previous and next page"></nav>
+      </article>
+    </main>
+
+    <aside class="toc" aria-label="On this page"></aside>
+  </div>
+
+  <script src="../assets/js/nav.js"></script>
+  <script src="../assets/js/site.js"></script>
+</body>
+</html>

@@ -535,4 +535,24 @@ describe.skipIf(!built)('applySetOverrides', () => {
     expect(readFileSync(out, 'utf8')).toContain('13 passed');
     rmSync(dir, { recursive: true, force: true });
   });
+
+  it('sharded runs do not write history, so sequential shards never overlap; report --save-history records the merged run', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'bddr-shard-history-'));
+    const hist = join(dir, 'h').split('\\').join('/');
+    const sets = ['--set', `history={"dir":"${hist}","keep":5}`];
+    const files: string[] = [];
+    for (const shard of ['1/2', '2/2']) {
+      const f = join(dir, `e-${shard[0]}.ndjson`);
+      files.push(f);
+      bddrIn(shardExclusive, 'run', '-c', 'bddr.plain.config.ts', '--shard', shard, ...sets, '-f', `ndjson:${f}`);
+    }
+    expect(existsSync(hist)).toBe(false);
+    const ids = files.flatMap((f) => readFileSync(f, 'utf8').split('\n').filter((l) => l.includes('"type":"scenarioFinished"')).map((l) => JSON.parse(l).scenarioId as string));
+    expect([...ids].sort()).toEqual(['alone', 'other']);
+    const r = bddrIn(shardExclusive, 'report', ...files, '-c', 'bddr.plain.config.ts', ...sets, '--save-history', '-f', `junit:${join(dir, 'j.xml')}`);
+    expect(r.out).toContain('recorded the merged run');
+    expect(readdirSync(hist).filter((x) => x.endsWith('.json'))).toHaveLength(1);
+    rmSync(dir, { recursive: true, force: true });
+  });
 });
+

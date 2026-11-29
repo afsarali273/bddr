@@ -17,11 +17,12 @@
     "test:watch": "vitest",
     "example": "node packages/cli/dist/bin.js run --config examples/basic/bddr.config.ts",
     "example:dry": "node packages/cli/dist/bin.js run --config examples/basic/bddr.config.ts --dry-run",
-    "verify": "npm run typecheck && npm test && npm run example && npm run example:orchestration && npm run example:orchestration:process && npm run example:resilience",
+    "verify": "npm run typecheck && npm test && npm run example && npm run example:orchestration && npm run example:orchestration:process && npm run example:resilience && npm run example:ci",
     "example:orchestration": "node packages/cli/dist/bin.js run --config examples/orchestration/bddr.config.ts",
     "plan:orchestration": "node packages/cli/dist/bin.js plan --config examples/orchestration/bddr.config.ts",
     "example:orchestration:process": "node packages/cli/dist/bin.js run --config examples/orchestration/bddr.config.ts --pool process",
-    "example:resilience": "node packages/cli/dist/bin.js run --config examples/resilience/bddr.config.ts"
+    "example:resilience": "node packages/cli/dist/bin.js run --config examples/resilience/bddr.config.ts",
+    "example:ci": "node examples/ci/scripts/run-shards.mjs"
   },
   "devDependencies": {
     "@cucumber/compatibility-kit": "^31.0.0",

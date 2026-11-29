@@ -37,6 +37,8 @@ window.BDDR_NAV = [
       { title: 'Tags and selection', href: 'docs/tags.html', ready: true },
       { title: 'VS Code extension', href: 'docs/vscode.html', ready: true },
       { title: 'Debugging and watch mode', href: 'docs/debugging.html', ready: true },
+      { title: 'Running in CI', href: 'docs/ci.html', ready: true },
+      { title: 'Troubleshooting', href: 'docs/troubleshooting.html', ready: true },
     ],
   },
   {
@@ -83,6 +85,10 @@ window.BDDR_NAV = [
   },
   {
     title: 'About these docs',
-    items: [{ title: 'Theme and components', href: 'docs/components.html', ready: true }],
+    items: [
+      { title: 'Release notes', href: 'docs/release-notes.html', ready: true },
+      { title: 'Testing bddr itself', href: 'docs/testing-bddr.html', ready: true },
+      { title: 'Theme and components', href: 'docs/components.html', ready: true },
+    ],
   },
 ];

@@ -21,52 +21,16 @@ lede: Sharding lets four CI machines each run a quarter of the suite. bddr split
 <h2>Better balance with history</h2>
 <p>Turn on history and keep the folder between CI runs:</p>
 <cb title="bddr.config.ts">export default defineConfig({
-  history: true, // writes .bddr/history, keeps the last 50 runs
+  history: true, // reads .bddr/history, keeps the last 50 runs
 });</cb>
-<p>Restore and save <code>.bddr/history</code> as a CI cache, so the next run knows how long each scenario takes.</p>
+<p>With history, bddr weighs each scenario by its average duration. A sharded run only <strong>reads</strong> the history. It never writes it, so every shard of one pipeline plans from the same snapshot and the shards cannot overlap or skip a scenario. The merged report records the run: <code>bddr report reports/events-*.ndjson --save-history</code>. Restore <code>.bddr/history</code> from a CI cache in each shard, and save it again after the merge.</p>
+<aside class="callout warning"><p class="callout-title">Why shards do not write history</p><p>If shard 1 saved its durations before shard 2 planned, the two would split the suite differently, and some scenarios would run twice while others never ran. Sharded runs are therefore history-read-only.</p></aside>
 
 <h2>Merge the results</h2>
-<cb lang="bash">$ npx bddr report reports/events-*.ndjson -f html:reports/report.html -f junit:reports/junit.xml</cb>
+<cb lang="bash">$ npx bddr report reports/events-*.ndjson -f html:reports/report.html -f junit:reports/junit.xml --save-history</cb>
 <p>The merged report looks like one run.</p>
 
 <h2>Example: GitHub Actions</h2>
-<cb lang="yaml" title=".github/workflows/e2e.yml">name: e2e
-on: [push]
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - uses: actions/cache@v4
-        with:
-          path: .bddr/history
-          key: bddr-history-${{ github.run_id }}
-          restore-keys: bddr-history-
-      - run: npm ci
-      - run: npx bddr run --shard ${{ matrix.shard }}/4 --pool process --workers 2 -f ndjson:reports/events-${{ matrix.shard }}.ndjson
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: events-${{ matrix.shard }}
-          path: reports/events-${{ matrix.shard }}.ndjson
-  report:
-    needs: test
-    if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: npm ci
-      - uses: actions/download-artifact@v4
-        with: { pattern: events-*, path: reports, merge-multiple: true }
-      - run: npx bddr report reports/events-*.ndjson -f html:reports/report.html
-      - uses: actions/upload-artifact@v4
-        with: { name: report, path: reports/report.html }</cb>
-<aside class="callout note"><p class="callout-title">Note</p><p>This workflow has not been run against a real repository yet.</p></aside>
+<p>The repository has a runnable version in <code>examples/ci</code>: <code>npm run example:ci</code> runs three shards and merges them, and <code>examples/ci/github-actions/e2e.yml</code> is the same flow as a job matrix.</p>
+<cb src="examples/ci/github-actions/e2e.yml"/>
+<aside class="callout note"><p class="callout-title">Note</p><p>The local example is tested. The workflow file has not been run against a real repository yet.</p></aside>

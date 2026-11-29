@@ -40,7 +40,7 @@
       <article class="doc-content">
         <p class="breadcrumb"><a href="../index.html">bddr</a> / Reference</p>
         <h1>CLI options</h1>
-        <p class="lede">The complete list, as printed by bddr --help for version 0.1.0. Options apply to every command that makes sense for them.</p>
+        <p class="lede">The complete list, as printed by bddr --help for version 0.2.0. Options apply to every command that makes sense for them.</p>
 
 <h2 id="commands">Commands</h2>
         <div class="table-wrap"><table>
@@ -52,7 +52,7 @@
         <tr><td><code>bddr steps [--json]</code></td><td>List every step, hook and fixture the support code registers, with <code>file:line</code>. <code>--json</code> prints the step catalogue for editors and tools.</td></tr>
         <tr><td><code>bddr validate [paths...]</code></td><td>Static checks on specs, plan, steps and hooks.</td></tr>
         <tr><td><code>bddr plan [paths...]</code></td><td>Show groups, dependencies and locks. Options <code>--plan-format text|json|mermaid</code> and <code>--explain &lt;scenario id&gt;</code>.</td></tr>
-        <tr><td><code>bddr report &lt;events.ndjson...&gt;</code></td><td>Build reports from event files. Several files are merged and later runs win.</td></tr>
+        <tr><td><code>bddr report &lt;events.ndjson...&gt;</code></td><td>Build reports from event files. Several files are merged and later runs win. <code>--save-history</code> also records the merged run in the run history (use it after sharded runs).</td></tr>
         <tr><td><code>bddr history [--top n]</code></td><td>The flakiest and slowest scenarios. Needs <code>history: true</code>.</td></tr>
         <tr><td><code>bddr docs [paths...]</code></td><td>Living documentation. Options <code>-o</code>, <code>--results</code> (repeatable; without it, the last recorded run or <code>reports/events.ndjson</code> is used), <code>--title</code>.</td></tr>
         </tbody></table></div>

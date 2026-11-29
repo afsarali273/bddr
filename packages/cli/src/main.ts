@@ -23,7 +23,8 @@ Usage:
   bddr history [--top <n>]           Flakiest and slowest scenarios from the recorded run history (config history: true)
   bddr docs [paths...] [options]     Living documentation: the spec folders as one HTML page (README.md per folder is the intro)
              -o reports/living-docs.html   --results <events.ndjson> (repeatable, colours scenarios)   --title <text>
-  bddr report <events.ndjson...>     Build reports from event files; several files are merged (later runs win)
+  bddr report <events.ndjson...>     Build reports from event files; several files are merged (later runs win);
+                                     --save-history also records the merged run in the run history
              -f html:reports/report.html -f junit:reports/junit.xml
   bddr plan  [paths...] [options]    Show the execution plan: groups, dependencies, locks (runs nothing)
              --plan-format text|json|mermaid    --explain <scenario id>
@@ -112,6 +113,7 @@ export async function main(argv: string[], signal?: AbortSignal): Promise<number
         project: { type: 'string', multiple: true },
         matrix: { type: 'string', multiple: true },
         top: { type: 'string' },
+        'save-history': { type: 'boolean' },
         'log-level': { type: 'string' },
         'plan-format': { type: 'string' },
         explain: { type: 'string' },
@@ -197,7 +199,11 @@ export async function main(argv: string[], signal?: AbortSignal): Promise<number
       process.stdout.write(`Living documentation: ${r.features} feature(s), ${r.scenarios} scenario(s) -> ${r.file}\n`);
       return 0;
     }
-    if (command === 'report') return await reportFromEvents(paths, values.format ?? []);
+    if (command === 'report') {
+      return await reportFromEvents(paths, values.format ?? [], process.cwd(), values['save-history']
+        ? { ...(values.config ? { config: values.config } : {}), ...(values.profile ? { profile: values.profile } : {}), ...(values.set ? { sets: values.set } : {}) }
+        : undefined);
+    }
     if (command === 'history') {
       const top = values.top !== undefined ? Number(values.top) : undefined;
       if (top !== undefined && (!Number.isInteger(top) || top < 1)) throw new UsageError(`--top expects a positive integer, got "${values.top}"`);

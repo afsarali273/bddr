@@ -173,3 +173,14 @@ Notes recorded from the round (no change needed): the `@quarantine` JUnit messag
 (the tag takes no value); on Ctrl+C every scenario that has not run is reported as skipped with a start and finish event;
 default `@priority` is 0, so `@priority:1` runs after unprioritised ready scenarios.
 
+## Final validation round (2026-11-29, after the 0.2.0 release)
+
+Run on Linux against the published `@bddr/*` 0.2.0 packages.
+
+| Area | Result |
+| --- | --- |
+| `npm run verify` | 518 tests passed, plus all offline example projects (now including `examples/ci`) |
+| Plugin suites, feature-check offline | passed; 112 passed, 0 failed, 7 skipped |
+| Browser and network checks (J1-J7) | axios, Playwright (Chromium, Firefox, Pixel 7 projects) and both showcases passed. Selenium needed `--no-sandbox` for Chrome (running as root in a container); Firefox passed without it |
+| Finding | Sequential shard runs wrote history between shards, so the split changed from shard to shard (duplicate and skipped scenarios). **Fixed**: sharded runs no longer write history; `bddr report --save-history` records the merged run. Test added |
+

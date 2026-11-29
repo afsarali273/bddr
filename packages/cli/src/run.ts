@@ -573,7 +573,9 @@ export async function runBddr(req: RunRequest = {}): Promise<RunOutcome> {
   const listenerErrors = await bus.flush();
   for (const r of reporters) await r.close?.();
   const record = recorder?.record();
-  if (history && record && !interrupted) {
+  // A sharded run does not write history: the next shard would plan from a different snapshot and the shards would overlap or skip
+  // scenarios. `bddr report ... --save-history` records the merged run instead.
+  if (history && record && !interrupted && !req.shard) {
     try {
       saveHistory(history.dir, record, history.keep);
     } catch (e) {
@@ -793,7 +795,12 @@ function toRetryOptions(r: NonNullable<BddrOptions['retry']>): RetryOptions {
 }
 
 /** Replay one or more NDJSON event files (merged: later runs win) into reporters. */
-export async function reportFromEvents(files: string[], formats: ReporterSpec[], cwd = process.cwd()): Promise<0 | 1 | 2> {
+export async function reportFromEvents(
+  files: string[],
+  formats: ReporterSpec[],
+  cwd = process.cwd(),
+  saveHistoryFrom?: RunRequest,
+): Promise<0 | 1 | 2> {
   if (!files.length) throw new UsageError('bddr report: give at least one NDJSON events file');
   const streams = [];
   for (const f of files) {
@@ -806,6 +813,19 @@ export async function reportFromEvents(files: string[], formats: ReporterSpec[],
   const reporters = (formats.length ? formats : ['console']).map((spec) => makeReporter(resolveOutputFile(spec, cwd)));
   for (const e of merged) for (const r of reporters) await r.onEvent(e);
   for (const r of reporters) await r.close?.();
+  if (saveHistoryFrom) {
+    await registerTypeScriptLoader();
+    const loaded = await loadConfig(saveHistoryFrom.config, cwd, saveHistoryFrom.profile);
+    const opts = saveHistoryFrom.sets?.length ? applySetOverrides(loaded.options, saveHistoryFrom.sets) : loaded.options;
+    const h = historySettings({ ...opts, history: opts.history || true }, loaded.rootDir)!;
+    const recorder = new HistoryRecorder();
+    for (const e of merged) recorder.onEvent(e);
+    const record = recorder.record();
+    if (record) {
+      saveHistory(h.dir, record, h.keep);
+      process.stdout.write(`bddr: recorded the merged run in ${relative(cwd, h.dir) || h.dir}\n`);
+    }
+  }
   const end = merged.at(-1);
   return end?.type === 'runFinished' && end.success ? 0 : 1;
 }

@@ -1,0 +1,53 @@
+# Copy to .github/workflows/e2e.yml. Four shards in parallel, one merged report, history cached between runs.
+name: e2e
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      # Shards only READ the history. A sharded run never writes it, so every shard plans from the same snapshot
+      # and the shards cannot overlap or skip scenarios.
+      - uses: actions/cache/restore@v4
+        with:
+          path: .bddr/history
+          key: bddr-history-none
+          restore-keys: bddr-history-
+      - run: npm ci
+      # Exit code 0 pass, 1 test failure, 2 usage or configuration error. A failed shard fails its job, the report job still runs.
+      - run: npx bddr run --shard ${{ matrix.shard }}/4 --pool process -f ndjson:reports/events-${{ matrix.shard }}.ndjson
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: events-${{ matrix.shard }}
+          path: reports/events-${{ matrix.shard }}.ndjson
+  report:
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/cache/restore@v4
+        with:
+          path: .bddr/history
+          key: bddr-history-none
+          restore-keys: bddr-history-
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { pattern: events-*, path: reports, merge-multiple: true }
+      # --save-history records the merged run, so the next pipeline balances its shards by real durations.
+      - run: npx bddr report reports/events-*.ndjson -f html:reports/report.html -f junit:reports/junit.xml --save-history
+      - uses: actions/cache/save@v4
+        with:
+          path: .bddr/history
+          key: bddr-history-${{ github.run_id }}
+      - uses: actions/upload-artifact@v4
+        with: { name: report, path: reports }

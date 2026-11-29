@@ -1,0 +1,34 @@
+title: Troubleshooting
+section: Running
+desc: Fixes for the problems that came up while testing bddr itself, from install errors to browsers that will not start.
+lede: Each entry is a problem we hit and verified, with the message you will see and the fix.
+---
+<h2>The run exits with code 2</h2>
+<p>Code 2 means the problem is in the command or the project, not in a test. The message names the cause: an invalid option value (<code>--timeout abc</code>, <code>--set retry=abc</code>, an unknown key such as <code>retry.scnario</code>), an unknown reporter, a missing <code>@data</code> file, or a spec that does not parse. Fix what the message names and run again. Run <code>bddr validate</code> to check the whole project without running it.</p>
+
+<h2>A scenario id appears twice</h2>
+<p>An explicit <code>@id</code> must be unique across the selected specs, and a repeated one in a single file is a parse error. Without an explicit id, repeated scenario names are told apart by their line number (<code>name@12</code>).</p>
+
+<h2>ctx.from() says there is no scenario with this id</h2>
+<p>With <a href="projects.html">projects</a>, <code>ctx.from('seed')</code> looks inside the caller's own project. To read a scenario from another project, use the full id, <code>ctx.from('seed@setup')</code>. The error message lists the copies it found in other projects.</p>
+
+<h2>Chrome: "session not created: Chrome instance exited"</h2>
+<p>Seen in containers and as root. Chrome needs <code>--no-sandbox</code> there. Pass it through the plugin's <code>args</code> (<code>selenium({ args: ['--no-sandbox', '--disable-dev-shm-usage'] })</code>), or through <code>launch: { args: ['--no-sandbox'] }</code> for Playwright. Prefer a non-root user when you can.</p>
+
+<h2>Chrome: the driver does not match the browser</h2>
+<p>A ChromeDriver that is older than Chrome fails to start a session. Selenium Manager downloads a matching driver when none is on the <code>PATH</code>. If a stale <code>chromedriver</code> is installed, remove it from the <code>PATH</code> or update it.</p>
+
+<h2>"You installed esbuild for another platform"</h2>
+<p>You copied <code>node_modules</code> from another operating system. Delete <code>node_modules</code> (and the lockfile if it was generated on the other system) and run <code>npm install</code> again. Never copy <code>node_modules</code> between machines.</p>
+
+<h2>Ctrl+C leaves browsers or workers running</h2>
+<p>bddr stops its workers and reports unstarted scenarios as skipped (exit 130, or 143 for SIGTERM). A browser that a step started on its own, outside the plugin, is yours to close in an <code>After</code> hook.</p>
+
+<h2>Shards run the same scenario twice, or skip one</h2>
+<p>All shards of one pipeline must plan from the same history. Sharded runs never write history, so this cannot happen from bddr itself. If you see it, a shard restored a different history cache than the others, or the shard count differs between jobs. Record the history from the merged run with <code>bddr report ... --save-history</code>. See <a href="sharding.html">Sharding in CI</a>.</p>
+
+<h2>A step is undefined, but the text looks right</h2>
+<p>Run <code>bddr steps</code> to see every step expression the project registered, and <code>bddr snippets</code> to print code for the undefined ones. Common causes: the steps folder is missing from the config's <code>steps</code> globs, or a parameter type such as <code>{int}</code> does not match the value.</p>
+
+<h2>Playwright: the browser executable is missing or a library cannot load</h2>
+<p>Run <code>npx playwright install chromium</code>. On Linux, add the system libraries with <code>npx playwright install --with-deps chromium</code>.</p>

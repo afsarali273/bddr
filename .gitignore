@@ -5,3 +5,4 @@ reports/
 .bddr/
 .DS_Store
 feature-check/.work/
+examples/ci/reports/

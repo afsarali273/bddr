@@ -1,0 +1,27 @@
+title: Release notes
+section: About these docs
+desc: What changed in each bddr release.
+lede: The packages share one version number. The full history is in CHANGELOG.md in the repository.
+---
+<h2>0.2.0</h2>
+<h3>Added</h3>
+<ul>
+  <li><a href="projects.html">Projects</a>: run the same specs under several configurations in one run, with <code>--project</code> and <code>--matrix</code>.</li>
+  <li><a href="serial-features.html">Serial features</a> (<code>@serial</code>) and <code>@requires:&lt;file.feature&gt;</code> preconditions.</li>
+  <li><a href="remote-browsers.html">Remote browsers</a> for Playwright and Selenium (Selenium Grid).</li>
+  <li>The step catalogue (<code>bddr steps --json</code>) and a <a href="vscode.html">VS Code extension</a> preview.</li>
+  <li>Ctrl+C and SIGTERM handling: pending scenarios are skipped, the events file is complete, exit codes 130 and 143.</li>
+  <li>An end-to-end validation harness and a larger conformance suite.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+  <li>Invalid option values now exit with code 2 and no stack trace.</li>
+  <li>A repeated explicit <code>@id</code> in one file is a parse error.</li>
+  <li><code>ctx.from()</code> errors say when the scenario exists in another project.</li>
+  <li>Sharded runs no longer write run history, so sequential or racing shards cannot overlap or skip scenarios. <code>bddr report --save-history</code> records the merged run.</li>
+  <li>The Selenium plugin disables Chrome's password-leak dialog by default.</li>
+</ul>
+<h2>0.1.1</h2>
+<p><code>exceljs</code> is an optional peer dependency, so <code>npm audit</code> is clean for users.</p>
+<h2>0.1.0</h2>
+<p>First release: parser, runtime, reporters, CLI, and the Playwright, Selenium and axios plugins.</p>

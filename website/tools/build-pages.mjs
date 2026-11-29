@@ -40,7 +40,7 @@ for (const file of files) {
   body = body.replace(/<cb(?: lang="([^"]*)")?(?: title="([^"]*)")?>\n?([\s\S]*?)\n?<\/cb>/g, (_, lang = 'ts', title, code) =>
     codeBlock(lang, title, code));
   body = body.replace(/<cb src="([^"]+)"\s*\/>/g, (_, path) => {
-    const lang = path.endsWith('.feature') ? 'gherkin' : path.endsWith('.json') ? 'json' : 'ts';
+    const lang = path.endsWith('.feature') ? 'gherkin' : path.endsWith('.json') ? 'json' : /\.ya?ml$/.test(path) ? 'yaml' : 'ts';
     return codeBlock(lang, path, readFileSync(join(root, '..', path), 'utf8').trimEnd());
   });
   body = body.replace(/<include src="([^"]+)"\s*\/>/g, (_, f) => readFileSync(join(root, 'src', f), 'utf8').trim());

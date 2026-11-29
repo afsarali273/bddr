@@ -257,6 +257,7 @@ Paths accept files, folders, globs and `file.feature:LINE`. Exit codes: 0 passed
 | `conformance` | Language-neutral features + expected results (Java must pass these too) |
 | `examples/basic` | Steps, hooks, outlines, class steps + DI, `@data`, step repeat/retry |
 | `examples/orchestration` | Groups, dependencies, locks, exports, logs with images (inline and `--pool process`) |
+| `examples/ci` | A pipeline: three shards, a merged HTML and JUnit report, run history, and a GitHub Actions workflow (`npm run example:ci`) |
 | `examples/resilience` | Scenario/group retry, flaky, quarantine, soft assertions, time budget |
 | `examples/playwright-showcase` | Standalone real project: 125 Playwright UI/API scenarios across 13 feature files, run entirely by bddr |
 | `examples/selenium-showcase` | The same idea with Selenium WebDriver |

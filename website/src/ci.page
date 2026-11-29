@@ -1,0 +1,54 @@
+title: Running in CI
+section: Running
+desc: Exit codes, reports, retries, interrupts and containers: what to configure so bddr behaves in a pipeline.
+lede: A pipeline needs three things from a test run: an exit code it can trust, results its UI can show, and a way to tell a flaky test from a broken one. This page lists the settings for each.
+---
+<h2>Exit codes</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Code</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>0</code></td><td>Every selected scenario passed (quarantined failures do not count).</td></tr>
+<tr><td><code>1</code></td><td>At least one scenario failed, or a flaky pass with <code>failOnFlaky</code> on.</td></tr>
+<tr><td><code>2</code></td><td>Usage or configuration error: a bad option value, an unknown reporter, a missing data file, a spec that does not parse. No stack trace is printed.</td></tr>
+<tr><td><code>130</code> / <code>143</code></td><td>The run was interrupted by Ctrl+C (SIGINT) or SIGTERM. Scenarios that had not started are reported as skipped, and the events file still ends with <code>runFinished</code>.</td></tr>
+</tbody></table></div>
+<p>CI systems send SIGTERM when a job is cancelled or times out, so a cancelled job still leaves a readable report.</p>
+
+<h2>Results the CI can show</h2>
+<cb title="bddr.config.ts">export default defineConfig({
+  reporters: [
+    'progress',                                          // short log lines
+    ['junit', { outputFile: 'reports/junit.xml' }],      // the CI's test tab
+    ['html',  { outputFile: 'reports/report.html' }],    // upload as an artifact
+    ['ndjson', { outputFile: 'reports/events.ndjson' }], // raw events: merge shards, rerun failures
+  ],
+});</cb>
+<p>Upload <code>reports/</code> with <code>if: always()</code>, so a failed run still publishes its report.</p>
+
+<h2>Tell flaky from broken</h2>
+<cb title="bddr.config.ts">export default defineConfig({
+  retry: { scenario: 1, failOnFlaky: false },
+});</cb>
+<p>A scenario that fails and then passes on retry is reported as <strong>flaky</strong>, counted in the summary and shown in the HTML report. Set <code>failOnFlaky: true</code> when you want flaky passes to fail the build. Tag a known-broken scenario <code>@quarantine</code>: it still runs and is reported, but it does not fail the run. Details are on <a href="retries.html">Retries and flaky tests</a>.</p>
+
+<h2>Rerun only what failed</h2>
+<cb lang="bash">$ npx bddr run -f ndjson:reports/events.ndjson
+$ npx bddr run --rerun-failed reports/events.ndjson -f ndjson:reports/rerun.ndjson
+$ npx bddr report reports/events.ndjson reports/rerun.ndjson -f html:reports/report.html</cb>
+<p><code>--rerun-failed</code> selects failed, skipped and quarantined-failed scenarios, plus what they depend on. A scenario that passed only in the rerun shows as flaky in the merged report.</p>
+
+<h2>Split across machines</h2>
+<p>Use <code>--shard i/n</code> and merge the event files. The full workflow, with a runnable example, is on <a href="sharding.html">Sharding in CI</a>.</p>
+
+<h2>Containers and root</h2>
+<ul>
+  <li>Chrome refuses to start as root in most containers. Pass <code>--no-sandbox</code> through the plugin's <code>args</code>, for example <code>selenium({ args: ['--no-sandbox', '--disable-dev-shm-usage'] })</code>, or run as a non-root user.</li>
+  <li>Install the browsers in the image (<code>npx playwright install --with-deps chromium</code>) and cache them between runs.</li>
+  <li>Cache <code>.bddr/history</code> as well, so shards balance by real durations.</li>
+</ul>
+
+<h2>Before you rely on it</h2>
+<ul>
+  <li><code>bddr validate --fail-on-warnings</code> as a first CI step catches undefined steps and plan errors in a second.</li>
+  <li>Pin the bddr packages to one version (<code>^0.2.0</code> allows 0.2.x only) and commit the lockfile.</li>
+</ul>
