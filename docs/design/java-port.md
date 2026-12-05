@@ -1,6 +1,6 @@
 # Java port: plan
 
-Status: **draft for the owner's decisions** (section 9). Phase 7 in [ROADMAP.md](../ROADMAP.md).
+Status: **agreed direction** (owner decisions 2026-12-06, section 9). Phase 7 in [ROADMAP.md](../ROADMAP.md).
 
 ## 1. Goal
 
@@ -9,24 +9,22 @@ A Java engine that a Java team adopts without Node.js, and that behaves exactly 
 - passes the 42 contracts in [`conformance/`](../../conformance) **unchanged**;
 - reads the same configuration (JSON or YAML) and writes the same NDJSON event stream (schema v1), so `bddr report`,
   run history, `--rerun-failed`, sharding and the VS Code extension work with Java projects;
-- runs on the **JUnit Platform**, so IntelliJ, Eclipse, VS Code Java, Maven Surefire and Gradle run it with no plugin;
+- ships **its own `bddr` command-line runner**, like the TypeScript one, with no dependency on JUnit or any other test
+  framework, so the existing VS Code extension drives Java projects the same way it drives TypeScript ones;
 - feels like Java: annotations, constructor injection, typed parameters.
 
-Out of scope for the first release: a process pool (separate JVMs per worker), living docs, watch and debug modes,
-`bddr history` (Node users already have it from the same events).
+IntelliJ IDEA support comes after the first release (section 5). Out of scope for the first release: living docs,
+watch and debug modes, `bddr history` (Node users already have it from the same events).
 
 ## 2. Architecture decision
 
-| | A. Native JVM engine (recommended) | B. JVM step host driven by the Node runner |
-| --- | --- | --- |
-| What runs where | Parser, planner, scheduler, executor and reporters in Java | Node keeps the plan and scheduler; Java only executes steps over IPC (like the process pool) |
-| Node.js needed | No | Yes, at every run |
-| JUnit Platform, IDE, Surefire | Native | Awkward: the JVM is a child of Node |
-| Behaviour parity | Re-implemented; held by conformance and golden tests | Automatic for scheduling; steps still Java |
-| Effort | Large (the TypeScript core is about 12,000 lines) | Medium |
+**A native JVM runner with its own CLI** (owner decision). Parser, planner, scheduler, executor and reporters are in
+Java; nothing needs Node.js, and nothing runs through JUnit. The duplicated part is the planner, scheduler and executor,
+and those are pinned down by tests that both engines run (section 7).
 
-Option A is what Java teams expect. The plan below reuses everything that is language-neutral, so the duplicated part is
-the planner, scheduler and executor, and those are pinned down by tests that both engines run.
+Rejected: a JVM step host driven by the Node runner (every Java run would need Node), and a JUnit Platform engine as the
+main entry point (bddr's scheduling rules do not fit JUnit's execution model, and the VS Code extension already speaks
+bddr's own CLI).
 
 **Reused as-is:** Cucumber's official JVM libraries for Gherkin parsing, Cucumber Expressions and tag expressions (the
 TypeScript engine already uses the same libraries behind adapters, ADR-014); the event schema; the conformance features
@@ -34,18 +32,33 @@ and expected results; the config schema; the report merge, history and VS Code t
 
 ## 3. Repository and modules
 
-A `java/` folder in this monorepo, one Gradle build (Maven users consume the published jars normally):
+A `java/` folder in this monorepo, one **Maven** multi-module build (owner decision):
 
 | Module (Maven artifact) | Contents | TypeScript counterpart |
 | --- | --- | --- |
 | `bddr-core` | Spec model, Gherkin adapter, stable ids, tags, selection, data loaders, planner, shard planning, event model, config model | `@bddr/core` |
-| `bddr-runtime` | Annotations, step registry, expressions, parameter types, data tables, hooks, context and stores, exports, fixtures, DI, executor, scheduler, retries, time budgets, logging, soft assertions | `@bddr/runtime` |
-| `bddr-junit-platform-engine` | `TestEngine`: discovery to plan to test descriptors, execution reporting | (new) |
+| `bddr-runtime` | Annotations, step registry, expressions, parameter types, data tables, hooks, context and stores, exports, fixtures, DI, executor, scheduler, worker pools, retries, time budgets, logging, soft assertions | `@bddr/runtime` |
 | `bddr-reporters` | Console, NDJSON, JUnit XML, Cucumber JSON, HTML (section 6) | `@bddr/reporters` |
-| `bddr-cli` | Standalone launcher: `run`, `plan`, `validate`, `list`, `steps --json`, `snippets` | `@bddr/cli` |
+| `bddr-cli` | The `bddr` command: `run`, `plan`, `validate`, `list`, `steps --json`, `snippets`, `report`; shipped as an executable jar and a launcher script | `@bddr/cli` |
+| `bddr-maven-plugin` | `mvn bddr:run`, `bddr:plan`, `bddr:validate` with the project's test classpath, so teams need no separate install | (new) |
 | `bddr-playwright`, `bddr-selenium`, `bddr-http` | Fixtures for Playwright Java, Selenium WebDriver (with Grid), and an HTTP client with a request log | the three plugins |
 
 Group id: `io.github.afsarali273` (Maven Central's verified-namespace rule for GitHub users), to be confirmed.
+
+### The editor contract
+
+The VS Code extension already supports a non-TypeScript runner through its `runtime.language` and `runtime.command`
+settings. The Java CLI must answer exactly what the extension asks:
+
+| The extension runs | It expects |
+| --- | --- |
+| `steps --json [--bindings <file>] [--stdin]` | Every step, hook and fixture with `file:line` (catalogue schema v1), and bindings for one feature file |
+| `plan --plan-format json` (with `--config`, `--profile`, `--project`, `--tags`) | The plan JSON (frozen in J0) |
+| `validate` | Problems as text, exit codes 0 / 2 |
+| `run … --scenario-id <id> -f ndjson:<file>` (also a `file:line` target, `--workers`, `--debug`) | Events v1 in the file; the extension reads `scenarioFinished` |
+
+A conformance test for this contract (the same commands against a fixture project, compared with the TypeScript
+output) runs in CI, so the extension keeps working with both runners.
 
 ## 4. How the TypeScript model maps to Java
 
@@ -64,18 +77,20 @@ Group id: `io.github.afsarali273` (Maven Central's verified-namespace rule for G
 | Workers = async slots | Worker slots on an `ExecutorService`; virtual threads when the JVM has them |
 | `bddr.config.ts` | `bddr.yaml` or `bddr.json` (same schema), plus `bddr.*` keys in `junit-platform.properties` and `-D` overrides; profiles and `--set` work the same |
 
-## 5. JUnit Platform integration
+## 5. Running in IDEs and builds
 
-- **Discovery:** feature files from the classpath (`src/test/resources/features`) or the file system; selectors for a
-  directory, a file, a file position (so the IDE can run one scenario) and a unique id.
-- **Descriptors:** feature, then scenario (outline rows and data rows as children); projects as an outer container.
-  Ids follow the stable-id rules, so a scenario keeps its id across runs and engines.
-- **Execution:** the engine runs **its own scheduler** (dependencies, locks, groups, `@exclusive`) and reports
-  start and finish to JUnit as scenarios run. JUnit's own parallel executor cannot express these rules, so it is not used.
-- **Results:** JUnit sees passed, failed, skipped (with reason) and aborted (pending, undefined). Flaky and quarantine are
-  reported in bddr's own JUnit XML and events, as the TypeScript runner does.
-- **Build tools:** Maven Surefire and Gradle (`useJUnitPlatform()`) run the engine directly. A Maven plugin and Gradle
-  tasks are added only for the extra commands (`plan`, `validate`, `report`).
+- **CLI first:** `bddr run`, the Maven plugin (`mvn bddr:run`, which builds the classpath from the project), and the
+  VS Code extension through the editor contract.
+- **Classpath:** steps are found by scanning packages named in the config (`glue: ["com.acme.steps"]`); features from
+  `src/test/resources/features` or any folder.
+- **Workers:** the scheduler hands ready scenarios to worker slots on an `ExecutorService`. On Java 21 or newer the
+  runner uses virtual threads; on Java 17 it uses a fixed platform-thread pool of `workers` size. Both give the same
+  behaviour as the TypeScript inline pool. `pool: 'process'` maps to forked JVM workers with the same parent/worker
+  protocol as the TypeScript process pool (ADR-021), added after the first release.
+- **Debugging:** `bddr run --debug` starts one worker with `-agentlib:jdwp`, so VS Code and IntelliJ attach a debugger.
+- **IntelliJ IDEA (after the first release):** a plugin that gives run icons on features and scenarios, the same editor
+  contract as VS Code, and a results tree fed by the event stream. An optional JUnit Platform adapter may also be added
+  then, only so tools that expect JUnit can launch bddr; it would delegate to the bddr runner, not replace it.
 
 ## 6. Reports
 
@@ -103,33 +118,38 @@ Each milestone ends with named contracts passing, so progress is measured, not e
 
 | # | Milestone | Exit criteria |
 | --- | --- | --- |
-| J0 | Contract freeze | `schemas/` for config, plan and events; golden plan fixtures; Java conformance harness spec; YAML config accepted by the TypeScript CLI too |
-| J1 | Skeleton | `java/` Gradle build in CI; spec model, Gherkin adapter, stable ids. Contracts: `stable-ids`, `duplicate-id`, `outlines`, `language` |
+| J0 | Contract freeze | `schemas/` for config, plan, events and the step catalogue, generated from the TypeScript types and checked in CI; golden plan fixtures; the editor-contract fixture; Java conformance harness spec; YAML config accepted by the TypeScript CLI too |
+| J1 | Skeleton | `java/` Maven build in CI; spec model, Gherkin adapter, stable ids; snapshot published. Contracts: `stable-ids`, `duplicate-id`, `outlines`, `language` |
 | J2 | Core runner | Registry, annotations, expressions, parameter types, tables, hooks, context, DI, statuses, soft assertions. Contracts: `statuses`, `ambiguous-strict`, `non-strict`, `arguments`, `data-tables`, `parameter-types`, `hooks`, `rule-backgrounds`, `hook-failures`, `feature-hook-failure`, `soft-assertions` |
-| J3 | Planner and scheduler | Groups, dependencies, exports, locks, serial features, priority, selection, `@requires`, projects, plan errors; golden plans match. Contracts: the 15 scheduling, dependency and project contracts |
+| J3 | Planner and scheduler | Groups, dependencies, exports, locks, serial features, priority, selection, `@requires`, projects, plan errors, worker slots (virtual threads where available); golden plans match. Contracts: the 15 scheduling, dependency and project contracts |
 | J4 | Resilience and data | Step and scenario retry, repeat, time budgets, quarantine, flaky, fail-fast; CSV, JSON, YAML, Excel loaders. **All 42 contracts pass** |
-| J5 | JUnit Platform and reports | `TestEngine`, IDE runs of one scenario, Maven and Gradle example projects, console, NDJSON, JUnit XML and Cucumber JSON; golden events match; `bddr report` and VS Code read Java runs |
-| J6 | Plugins and HTML | Playwright, Selenium (with Grid) and HTTP plugins; the HTML report shell shared by both engines |
-| J7 | First release | CLI subset (`plan`, `validate`, `list`, `steps --json`, `--shard`, `--rerun-failed`); Java pages on the docs site; a showcase project; `0.1.0` on Maven Central |
+| J5 | CLI and reports | `bddr` CLI with the editor contract; Maven plugin; console, NDJSON, JUnit XML and Cucumber JSON; golden events match; the VS Code extension runs a Java example project |
+| J6 | Plugins and HTML | Playwright, Selenium (with Grid) and HTTP plugins; the HTML report shell shared by both engines; `--shard`, `--rerun-failed` |
+| J7 | First release | Java pages on the docs site; a showcase project; `0.1.0` on Maven Central |
+| J8 | After the release | IntelliJ IDEA plugin; forked-JVM process pool; optional JUnit Platform adapter |
 
-## 9. Decisions needed from the owner
+## 9. Decisions
 
-1. **Architecture:** native JVM engine (recommended) or a JVM step host driven by Node.
-2. **Java baseline:** Java 17 (what JUnit 6 requires; widest reach) or Java 21 (virtual threads for worker slots).
-   Recommendation: build for 17, use virtual threads when the runtime has them.
-3. **Build tool for `java/`:** Gradle (recommended for a multi-module library) or Maven. Users can use either.
-4. **Maven coordinates:** `io.github.afsarali273:bddr-*`, or a domain you own.
-5. **Dependency injection:** built-in constructor injection first, with Spring and Guice adapters later (recommended),
-   or Spring from day one.
-6. **Schema freeze method** (blocks J0): generate the JSON Schemas from the TypeScript types with a dev dependency
-   (recommended), or write them by hand.
+Made by the owner on 2026-12-06:
+
+1. **Architecture:** a native Java runner with its own CLI; no dependency on JUnit. VS Code works through the editor
+   contract; IntelliJ support follows the first release.
+2. **Java baseline:** Java 17, with virtual threads used when the runtime has them (Java 21+), and whatever else the
+   JVM offers to match the TypeScript worker and parallel behaviour.
+3. **Build tool:** Maven.
+4. **Schema freeze:** JSON Schemas generated from the TypeScript types with a dev dependency, checked in CI for drift.
+
+Still open (defaults apply unless the owner says otherwise):
+
+5. **Maven coordinates:** `io.github.afsarali273:bddr-*`.
+6. **Dependency injection:** built-in constructor injection first, Spring and Guice adapters later.
 
 ## 10. Risks
 
 | Risk | Mitigation |
 | --- | --- |
 | The engines drift apart | Conformance, golden plans and golden events in CI; contract changes go into `conformance/` first |
-| Threads cannot be killed like promises | Time budgets interrupt the thread and fail the scenario; steps that ignore interrupts are reported, as the TypeScript inline pool already does |
-| JUnit's own execution model fights bddr's scheduling | The engine schedules and only reports to JUnit |
+| Threads cannot be killed like promises | Time budgets interrupt the thread and fail the scenario; steps that ignore interrupts are reported, as the TypeScript inline pool already does; the forked-JVM pool can kill a stuck worker |
+| The VS Code extension breaks for one runner | The editor-contract test runs the same commands against both CLIs in CI |
 | Maven Central publishing setup | Do it in J1 with a snapshot release, not at the end |
 | Feature parity questions from users | A parity table on the docs site, updated each milestone |

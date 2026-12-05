@@ -151,8 +151,13 @@ in TS/Java; the annotated document is the report. Design note: [design/code-link
 
 ## Phase 7: Java port
 
-- [ ] JUnit Platform `TestEngine`, annotations (`@Given`, `@Before`…), Maven + Gradle plugins
-- [ ] Same config schema (JSON/YAML), same event schema, same reports
+Plan: [design/java-port.md](design/java-port.md) (milestones J0–J8).
+
+- [ ] J0 contract freeze: generated JSON Schemas (config, plan, events, step catalogue), golden plans, editor-contract fixture
+- [ ] Own `bddr` CLI in Java (no JUnit dependency), annotations (`@Given`, `@Before`…), Maven build and Maven plugin
+- [ ] Worker slots on virtual threads where available (Java 17 baseline)
+- [ ] Same config schema (JSON/YAML), same event schema, same reports; VS Code extension runs Java projects
+- [ ] IntelliJ IDEA plugin (after the first release)
 - [ ] Passes `conformance/` unchanged
 
 ## Phase 8: Python port

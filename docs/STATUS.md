@@ -24,7 +24,7 @@ replaceable adapters. TypeScript first, with Java and Python ports planned (same
 | 4 Resilience | Scenario/group/run retry, flaky, quarantine, rerun + merge, soft asserts, cancellation and time budgets | ✅ Done |
 | 5 Reporting + DX | HTML v3 (timeline, dependency graph, history), run history + flakiness score, `bddr history`, living docs, debug, watch, `--shard`, Cucumber Messages | ✅ Done for TypeScript (VS Code extension is a preview; Marketplace listing planned) |
 | 6 Ecosystem | Playwright, Selenium and axios plugins, documentation site, npm release 0.2.2; still to do: plugin API extension points, HTTP steps, Allure, AI step catalogue/MCP, v1.0 | 🟡 Plugins and docs done; the rest left |
-| 7 Java port | JUnit Platform engine, same config/events/conformance | ⬜ Not started |
+| 7 Java port | Own Java CLI runner (no JUnit), Maven, Java 17 + virtual threads, same config/events/conformance ([plan](design/java-port.md)) | 🟦 Planned; J0 next |
 | 8 Python port | pytest-style runner over the same config, events and conformance suite | ⬜ Not started (planned) |
 | Parked | Code-linked Markdown specs; callable scenarios | ⏸ Owner decision: later |
 
@@ -253,7 +253,7 @@ scenarioRetry, timeout), `defaultMode`, `logLevel`, `retry` (scenario, delay, ba
    - TypeScript v1.0 release.
    - Already done: Playwright, Selenium and axios plugins (`plugins/`), with fixtures, automatic failure screenshots and traces.
 4. **Phase 7: Java port**
-   - JUnit Platform `TestEngine`, annotations, Maven and Gradle plugins.
+   - Own Java `bddr` CLI runner (no JUnit dependency), annotations, Maven build and plugin; VS Code via the editor contract, IntelliJ later. Plan: [design/java-port.md](design/java-port.md).
    - Same config schema, event schema and reports; must pass `conformance/` unchanged.
 5. **Phase 8: Python port** (new)
    - Same config and event schema, must pass `conformance/` unchanged. Decide the runner shape first (own CLI like the TypeScript one,
