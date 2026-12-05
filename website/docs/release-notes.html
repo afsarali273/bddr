@@ -42,18 +42,27 @@
         <h1>Release notes</h1>
         <p class="lede">The packages share one version number. The full history is in CHANGELOG.md in the repository.</p>
 
-<h2 id="0-2-1">0.2.1</h2>
+<h2 id="0-2-2">0.2.2</h2>
         <h3 id="fixed">Fixed</h3>
+        <ul>
+          <li>Rule hooks now see the tags a rule inherits from its feature, as scenario hooks always did: a <code>BeforeRule</code> hook for <code>@ui</code> runs for a rule inside a <code>@ui</code> feature.</li>
+        </ul>
+        <h3 id="added">Added</h3>
+        <ul>
+          <li>The conformance suite grew to 42 contracts, the shared target for the Java and Python ports.</li>
+        </ul>
+        <h2 id="0-2-1">0.2.1</h2>
+        <h3 id="fixed-2">Fixed</h3>
         <ul>
           <li>Sharded runs no longer write run history, so shards of one pipeline always plan the same split. <code>bddr report --save-history</code> records the merged run. See <a href="sharding.html">Sharding in CI</a>.</li>
         </ul>
-        <h3 id="added">Added</h3>
+        <h3 id="added-2">Added</h3>
         <ul>
           <li><code>bddr report --save-history</code> and the <code>examples/ci</code> example.</li>
           <li>New docs pages: <a href="ci.html">Running in CI</a> and <a href="troubleshooting.html">Troubleshooting</a>.</li>
         </ul>
         <h2 id="0-2-0">0.2.0</h2>
-        <h3 id="added-2">Added</h3>
+        <h3 id="added-3">Added</h3>
         <ul>
           <li><a href="projects.html">Projects</a>: run the same specs under several configurations in one run, with <code>--project</code> and <code>--matrix</code>.</li>
           <li><a href="serial-features.html">Serial features</a> (<code>@serial</code>) and <code>@requires:&lt;file.feature&gt;</code> preconditions.</li>
@@ -62,7 +71,7 @@
           <li>Ctrl+C and SIGTERM handling: pending scenarios are skipped, the events file is complete, exit codes 130 and 143.</li>
           <li>An end-to-end validation harness and a larger conformance suite.</li>
         </ul>
-        <h3 id="fixed-2">Fixed</h3>
+        <h3 id="fixed-3">Fixed</h3>
         <ul>
           <li>Invalid option values now exit with code 2 and no stack trace.</li>
           <li>A repeated explicit <code>@id</code> in one file is a parse error.</li>

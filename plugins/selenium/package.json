@@ -1,6 +1,6 @@
 {
   "name": "@bddr/selenium",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Selenium WebDriver plugin for bddr: a driver per scenario, shared sessions for serial features, remote grids, screenshots",
   "license": "MIT",
   "repository": {

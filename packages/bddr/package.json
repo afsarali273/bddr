@@ -1,6 +1,6 @@
 {
   "name": "bddr",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "description": "bddr: a test runner for BDD scenarios with groups, dependencies, locks, retries and living documentation",
   "license": "MIT",
@@ -43,10 +43,10 @@
     "LICENSE"
   ],
   "dependencies": {
-    "@bddr/cli": "0.2.1",
-    "@bddr/core": "0.2.1",
-    "@bddr/reporters": "0.2.1",
-    "@bddr/runtime": "0.2.1"
+    "@bddr/cli": "0.2.2",
+    "@bddr/core": "0.2.2",
+    "@bddr/reporters": "0.2.2",
+    "@bddr/runtime": "0.2.2"
   },
   "engines": {
     "node": ">=20.10"

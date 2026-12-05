@@ -2,7 +2,7 @@
 
 All notable changes to the `@bddr/*` packages. The packages are versioned together.
 
-## Unreleased
+## 0.2.2 (2026-12-06)
 
 ### Fixed
 - Rule hooks now see the tags a rule inherits from its feature (as scenario hooks always did): `BeforeRule('@ui', ...)` runs for a

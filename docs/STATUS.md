@@ -22,13 +22,13 @@ replaceable adapters. TypeScript first, with Java and Python ports planned (same
 | 2 Data-driven specs | CSV/TSV/JSON/YAML/XLSX via `@data:` | 🟡 Data core and gate done; composite steps left |
 | 3 Orchestration | Groups, dependencies, locks, priorities, parallel/serial, worker processes, logging, step repeat/retry | ✅ Done |
 | 4 Resilience | Scenario/group/run retry, flaky, quarantine, rerun + merge, soft asserts, cancellation and time budgets | ✅ Done |
-| 5 Reporting + DX | HTML v3 (timeline, dependency graph, history), run history + flakiness score, `bddr history`, living docs, debug, watch, `--shard`, Cucumber Messages | 🟡 VS Code TypeScript preview available; Test Explorer and language server available |
-| 6 Ecosystem | Playwright, Selenium and axios plugins, documentation site, npm release 0.2.1; still to do: plugin API extension points, HTTP steps, Allure, AI step catalogue/MCP, v1.0 | 🟡 Plugins and docs done; the rest left |
+| 5 Reporting + DX | HTML v3 (timeline, dependency graph, history), run history + flakiness score, `bddr history`, living docs, debug, watch, `--shard`, Cucumber Messages | ✅ Done for TypeScript (VS Code extension is a preview; Marketplace listing planned) |
+| 6 Ecosystem | Playwright, Selenium and axios plugins, documentation site, npm release 0.2.2; still to do: plugin API extension points, HTTP steps, Allure, AI step catalogue/MCP, v1.0 | 🟡 Plugins and docs done; the rest left |
 | 7 Java port | JUnit Platform engine, same config/events/conformance | ⬜ Not started |
 | 8 Python port | pytest-style runner over the same config, events and conformance suite | ⬜ Not started (planned) |
 | Parked | Code-linked Markdown specs; callable scenarios | ⏸ Owner decision: later |
 
-**Health:** `npm run verify` is green: 507 tests (unit, conformance, CLI end to end), plus the offline example projects. Plugin suites: Playwright 18, Selenium 15, axios 10.
+**Health:** `npm run verify` is green: 542 tests (unit, 42 conformance contracts, CLI end to end); feature-check 119 checks, plus the offline example projects. Plugin suites: Playwright 18, Selenium 15, axios 10.
 The live `examples/playwright-showcase` project is independently green: **139 scenarios / 569 steps** across 16 feature
 files against The Internet, SauceDemo, TodoMVC, JSONPlaceholder, DummyJSON, Playwright documentation and HTTPBin (not
 part of root verify because it requires network access). The complete live/project audit is in
@@ -229,7 +229,7 @@ scenarioRetry, timeout), `defaultMode`, `logLevel`, `retry` (scenario, delay, ba
 ### 4.1 Next (in order)
 1. **Release readiness for v0.1** (nothing here is built yet)
    - DONE (2026-11-23): MIT licence, package metadata, CI and release workflows, the three small fixes.
-   - DONE: `@bddr/core`, `runtime`, `reporters`, `cli`, `playwright`, `selenium` and `axios` are published on npm (now at 0.2.1, released 2026-11-29;
+   - DONE: `@bddr/core`, `runtime`, `reporters`, `cli`, `playwright`, `selenium` and `axios` are published on npm (now at 0.2.2, released 2026-12-06;
      via Trusted Publishing, no token needed); the docs use `npm i` and no longer say "Not on npm yet" anywhere.
    - DONE (2026-11-28): removed the `bddr migrate` codemod (and its help text, tests and docs mention) now that the bddx-to-bddr
      migration is long complete and no bddx-era projects remain to migrate.
