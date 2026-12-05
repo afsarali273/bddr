@@ -181,7 +181,7 @@ scope. Failure semantics (what is skipped and what still runs) are a documented 
 - Remote browsers: Selenium supports WebDriver Grid/cloud capability passthrough. Playwright supports native
   WebSocket, Chromium CDP with connection options, and its experimental Selenium Grid path. See [REMOTE-BROWSERS.md](REMOTE-BROWSERS.md).
 - Ports and adapters: `SpecParser`, `TagExpressionEngine`, `StepExpressionEngine`. Cucumber libraries are imported only in `adapters/`.
-- Language-neutral **conformance suite** (9 features with expected JSON) that the Java port must also pass.
+- Language-neutral **conformance suite** (42 contracts with expected JSON) that the Java port must also pass.
 - Runnable examples: `examples/basic`, `examples/orchestration`, `examples/resilience`; offline plugin examples
   `examples/playwright-offline`, `examples/selenium-offline`, `examples/axios-offline` (npm 0.2.x); project examples
   `examples/playwright-projects` and `examples/selenium-projects` (repo packages until the project-aware release); the
